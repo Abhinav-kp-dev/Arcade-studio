@@ -372,6 +372,12 @@ local function startAmbience()
 		-- Rain belongs to the Rain Trail set piece; out in Rainwood it is warm and clear.
 		local goal = if hrp and place == "rain" then 1 else 0
 		tint = tint:Lerp(moods[place] or Color3.new(1, 1, 1), math.min(1, dt * 1.5))
+		-- The air thickens under the trees.
+		local air = Lighting:FindFirstChildOfClass("Atmosphere")
+		if air then
+			local haze = if place == "Rainwood" or place == "Old Bridge Gorge" or place == "rain" then 0.42 else 0.3
+			air.Density += (haze - air.Density) * math.min(1, dt * 0.8)
+		end
 		wet += (goal - wet) * math.min(1, dt * 1.5)
 		dusk += ((if Workspace:GetAttribute("LanternNight") and area == "town" then 1 else 0) - dusk) * math.min(1, dt * 0.8)
 		if Workspace:FindFirstChild("LanternOath") then

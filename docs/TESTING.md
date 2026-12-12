@@ -31,7 +31,39 @@ so **difficulty, pacing and walking across the whole valley by hand are not test
 | Cottage door opens and roof fades; bed, fire, lamps, spirit cushion, daily mail | Pass |
 | A resting spirit gets up when its owner leaves home, and still relights a lantern | Pass |
 
+## Results for the village, shops and dense forest (one player)
+| Case | Result |
+|---|---|
+| Own door lets you in; another cottage blocks you; teleporting inside moves you out | Pass |
+| Lantern Night runs on a road outside the fence; no enemy entered the village | Pass |
+| Spirit rests in its pet house; play raises bond | Pass |
+| Placement audit with the dense forest and shops | Pass |
+
+## Results for creature movement, pet house and shopping (one player)
+| Case | Result |
+|---|---|
+| All creature and villager models face forward in a lineup | Pass |
+| Spirit faces where it walks, stays on the ground, looks at you when you stop | Pass |
+| Husks face where they walk and face you while attacking; none stack | Pass (2 of 26 walking samples off while turning) |
+| Iron longsword bought, dummy damage 12 to 15; refusals without coin; treat bought | Pass |
+| Pet house: walk in, feed, play, rest; spirit settles in the nest facing out | Pass |
+| All three contracts, no script errors | Pass |
+| Placement audit | Pass |
+
+## Results for the new forest trees (one player)
+| Case | Result |
+|---|---|
+| Placement audit: nothing crowding, on a road, floating or in a roof | Pass (two hillside trunks sunk about 3 studs) |
+| Leaves show from both sides in play; crowns fade when they would hide you | Pass |
+| All three contracts with the new trees in the mission areas, no script errors | Pass |
+| World size, after planting about 2,500 trees (was 1,670) | about 31,200 parts |
+| Triangles drawn in the forest, at three fixed viewpoints | 5 to 14 million (3 to 9 million before the extra trees) |
+
+Frame rate could not be judged: Studio held 15 per second with the trees shown or hidden.
+
 ## Not tested
+- [ ] Drinking a tonic (H), armour, the two dearest swords, furniture from the shop
+- [ ] Frame rate in the dense forest (about 31,000 parts and up to 14 million triangles in the forest)
 - [ ] Two or more real players: parties, shared runs, health scaling, leaving mid-run, visiting a cottage.
       One attempt with 4 Studio windows ended early when the server window closed, so there is no result.
 - [ ] Contract 2's beacon route on the current build
@@ -42,5 +74,4 @@ so **difficulty, pacing and walking across the whole valley by hand are not test
 - [ ] Leaving a lantern at another player's cottage (needs two players)
 - [ ] Frame rate with the larger forest on a phone or an older computer
 - [ ] Enemy name labels by eye: set to a fixed screen size, but Studio's screenshot tool does not draw them
-- [ ] A close look at the Marker and Warden areas with the new trees (the contracts pass)
 - [ ] A person playing it start to finish without help

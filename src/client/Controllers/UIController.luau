@@ -10,6 +10,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DenConfig = require(Shared.Config.Den)
+local ShopConfig = require(Shared.Config.Shop)
 local SpiritConfig = require(Shared.Config.Spirits)
 local Layout = require(Shared.Layout)
 local Remotes = require(Shared.Remotes)
@@ -96,6 +97,7 @@ local function close()
 		GuiService.SelectedObject = nil
 	end
 	hud.denOpen = false
+	hud.shopOpen = nil
 end
 
 local function window(title: string, subtitle: string, height: number): ScrollingFrame
@@ -244,6 +246,10 @@ local function openHelp()
 		{ "Sprint", "V  •  run; the valley is big" },
 		{ "Contracts", "Take one at the board, then walk to its gate out in the region" },
 		{ "Travel", "Relight great lanterns, then travel from the Travel button" },
+		{ "Shops", "Swords, armour, tonics and treats on the north road" },
+		{ "Tonic", "H  •  drink to restore half your health" },
+		{ "Your den", "Rest, feed and play with your spirit beside your cottage" },
+		{ "Safety", "Nothing can attack you inside the village" },
 		{ "Practice", "Try your moves on the dummies in the training yard" },
 		{ "Phones", "Use the round buttons at the bottom right" },
 	}
@@ -415,6 +421,42 @@ local function fade()
 end
 
 ---------------------------------------------------------------- persistent HUD
+local function openShop(id: string)
+	local shop = ShopConfig.Shops[id]
+	if not profile or not shop then
+		return
+	end
+	local list = window(shop.Name, `{shop.Keeper} at your service.  You have {profile.coin} coin.`, 500)
+	for i, itemId in shop.Items do
+		local item = ShopConfig.Items[itemId]
+		local price = if item.Kind == "furniture" then DenConfig.Items[itemId].Price else item.Price
+		local label, action = "Buy", "buy"
+		local extra = ""
+		if item.Kind == "sword" and profile.swords[itemId] then
+			label, action = if profile.sword == itemId then "In hand" else "Equip", if profile.sword == itemId then "" else "equip"
+		elseif (item.Kind == "armor" and profile.vest) or (item.Kind == "furniture" and profile.owned[itemId]) then
+			label, action = "Owned", ""
+		elseif item.Kind == "stack" then
+			extra = `   (you have {profile[item.Field] or 0})`
+		end
+		local r = row(list, 62, i)
+		text({ Text = item.Name .. extra, Font = Theme.Bold, TextSize = 17, TextColor3 = Theme.Gold, TextXAlignment = Left, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -250, 0, 22), ZIndex = 13, Parent = r })
+		text({ Text = item.About, TextSize = 13, TextColor3 = Theme.Muted, TextXAlignment = Left, Position = UDim2.fromOffset(14, 33), Size = UDim2.new(1, -250, 0, 18), ZIndex = 13, Parent = r })
+		text({ Text = if action == "buy" then `{price} coin` else "", Font = Theme.Bold, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -224, 0, 20), Size = UDim2.fromOffset(90, 20), ZIndex = 13, Parent = r })
+		local affordable = action ~= "buy" or profile.coin >= price
+		local b = button({ Text = label, BackgroundColor3 = if action == "" then C(66, 62, 82) elseif action == "equip" then Theme.Raised elseif affordable then C(176, 118, 52) else C(110, 80, 70), Size = UDim2.fromOffset(112, 40), Position = UDim2.new(1, -122, 0.5, -20), ZIndex = 13, Parent = r }, function()
+			if action == "" then
+				return
+			end
+			send("Shop", action, itemId)
+		end)
+		if i == 1 then
+			selectFirst(b)
+		end
+	end
+	hud.shopOpen = id
+end
+
 local function buildCard(column: Instance)
 	local card = panel({ Size = UDim2.fromOffset(250, 74), LayoutOrder = 1, Parent = column })
 	local medal = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(38, 37), Size = UDim2.fromOffset(52, 52), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0, Parent = card }, {
@@ -536,7 +578,7 @@ local function buildBottom()
 
 	local frame = AbilityBar.create(screen, {
 		attack = InputController.attack, dodge = InputController.dodge, reed = InputController.reed,
-		ash = InputController.ash, spirit = InputController.spirit, sprint = InputController.sprint,
+		ash = InputController.ash, spirit = InputController.spirit, sprint = InputController.sprint, tonic = InputController.tonic,
 	}, InputController.cooldown)
 	scaled(frame)
 	InputController.onPress = AbilityBar.press
@@ -724,8 +766,12 @@ function UIController.start()
 		hud.rank.Text = if data.rank == "E" then `Rank E  •  {data.reputation}/{D_RANK_REPUTATION} to D` else `Rank {data.rank}  •  {data.reputation} reputation`
 		hud.rep(if data.rank == "E" then data.reputation / D_RANK_REPUTATION else 1)
 		hud.coin.Text = tostring(data.coin)
+		InputController.tonics = data.tonics or 0
+		AbilityBar.count("tonic", InputController.tonics)
 		if hud.denOpen and modal then
 			openDen()
+		elseif hud.shopOpen and modal then
+			openShop(hud.shopOpen)
 		end
 	end)
 	Remotes.get("PartyState").OnClientEvent:Connect(function(data)
@@ -760,6 +806,8 @@ function UIController.start()
 			openBoard(data.contracts)
 		elseif data.kind == "den" then
 			openDen()
+		elseif data.kind == "shop" then
+			openShop(data.shop)
 		elseif data.kind == "party" then
 			openParty()
 		elseif data.kind == "spiritPicker" then

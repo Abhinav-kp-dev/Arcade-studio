@@ -1,12 +1,14 @@
--- The twelve player cottages: walk-in houses with a porch and yard. Each has a door, a bed, a
--- fireplace, chairs, lamps, a mailbox and a cushion for your spirit. The server builds the
+-- The twelve player cottages: walk-in houses with a porch and yard. Each has a locked door, a
+-- bed, a fireplace, chairs, lamps, a mailbox and a pet house for your spirit. The server builds the
 -- furniture and trophies, so visitors see exactly what the owner arranged.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage:WaitForChild("Shared").Layout)
 local Kit = require(script.Parent.Kit)
+local Build = require(script.Parent.Build)
 local Scenery = require(script.Parent.Scenery)
+local PetHouse = require(script.Parent.PetHouse)
 
 local Plots = {}
 
@@ -139,40 +141,40 @@ local function buildOne(parent: Instance, index: number, cf: CFrame)
 		piece(model, chair.CFrame, V(2, 0.18, 1.8), V(0, 0.34, 0), roof, FABRIC)
 	end
 
+	local PLASTER = Enum.Material.Plaster
 	-- Stone footing and plank floor, low enough to walk straight in.
 	p(V(0, 0.1, 0), V(W + 1, 0.5, D + 1), STONE, COBBLE)
 	p(V(0, 0.3, 0), V(W, 0.3, D), C(164, 126, 88), PLANK)
 
 	-- Walls, with a wide doorway at the front.
-	p(V(0, HEIGHT / 2, D / 2), V(W, HEIGHT, 0.7), wall, Enum.Material.SmoothPlastic)
+	p(V(0, HEIGHT / 2, D / 2), V(W, HEIGHT, 0.7), wall, PLASTER)
+	local side = (W - DOOR) / 2
 	for _, s in { -1, 1 } do
-		p(V(s * W / 2, HEIGHT / 2, 0), V(0.7, HEIGHT, D), wall, Enum.Material.SmoothPlastic)
-		local side = (W - DOOR) / 2
+		p(V(s * W / 2, HEIGHT / 2, 0), V(0.7, HEIGHT, D), wall, PLASTER)
+		p(V(s * (DOOR / 2 + side / 2), HEIGHT / 2, -D / 2), V(side, HEIGHT, 0.7), wall, PLASTER)
+	end
+
+	-- Outer faces: the framing, stone base and windows. Each face looks outward along its -Z.
+	local back = cf * CFrame.new(0, 0, D / 2 + 0.35) * CFrame.Angles(0, math.pi, 0)
+	Build.frame(model, back, W, HEIGHT, 4)
+	Build.plinth(model, back, W)
+	for _, x in { -5.5, 5.5 } do
+		table.insert(glows, Build.window(model, back * CFrame.new(x, 6, 0), 2.8, 3, nil))
+	end
+	for _, s in { -1, 1 } do
+		local flank = cf * CFrame.new(s * (W / 2 + 0.35), 0, 0) * CFrame.Angles(0, -s * math.pi / 2, 0)
+		Build.frame(model, flank, D, HEIGHT, 3)
+		Build.plinth(model, flank, D)
+		table.insert(glows, Build.window(model, flank * CFrame.new(0, 6, -0.1), 3, 3.2, roof))
 		local x = s * (DOOR / 2 + side / 2)
-		p(V(x, HEIGHT / 2, -D / 2), V(side, HEIGHT, 0.7), wall, Enum.Material.SmoothPlastic)
-		-- Front windows with frames, shutters and a flower box
-		table.insert(glows, p(V(x, 5.6, -D / 2 - 0.39), V(2.8, 2.8, 0.1), C(255, 206, 130), NEON, false))
-		p(V(x, 5.6, -D / 2 - 0.48), V(0.18, 3, 0.08), TIMBER, WOOD, false)
-		p(V(x, 5.6, -D / 2 - 0.48), V(3, 0.18, 0.08), TIMBER, WOOD, false)
-		p(V(x, 4, -D / 2 - 0.65), V(3.6, 0.45, 0.7), TIMBER, WOOD, false)
-		for i = -1, 1 do
-			Kit.part(model, { shape = Enum.PartType.Ball, size = Vector3.one * 0.7, cf = cf * CFrame.new(x + i * 1.1, 4.5, -D / 2 - 0.65), color = Color3.fromHSV((index * 0.13 + i * 0.21) % 1, 0.55, 0.95), collide = false, shadow = false })
-		end
-		for _, dx in { -2.1, 2.1 } do
-			p(V(x + dx, 5.6, -D / 2 - 0.45), V(0.9, 2.9, 0.2), roof, PLANK, false)
-		end
-		-- Side windows
-		for _, z in { -4.5, 4.5 } do
-			table.insert(glows, p(V(s * (W / 2 + 0.39), 5.6, z), V(0.1, 2.8, 3), C(255, 206, 130), NEON, false))
-			p(V(s * (W / 2 + 0.48), 5.6, z), V(0.08, 3, 0.18), TIMBER, WOOD, false)
-		end
-		-- Timber frame
-		for _, z in { -D / 2, D / 2 } do
-			p(V(s * W / 2, HEIGHT / 2, z), V(1.1, HEIGHT + 0.2, 1.1), TIMBER, WOOD)
-		end
+		local front = cf * CFrame.new(x, 0, -D / 2 - 0.35)
+		Build.frame(model, front, side, HEIGHT, 1, false)
+		Build.plinth(model, front, side)
+		table.insert(glows, Build.window(model, front * CFrame.new(0, 5.6, -0.05), 2.6, 3, roof, index * 7 + s))
+		Build.wallLantern(model, cf * CFrame.new(s * (DOOR / 2 + 0.55), 6.4, -D / 2 - 0.35))
 		p(V(s * (DOOR / 2 + 0.25), HEIGHT / 2, -D / 2), V(0.6, HEIGHT, 1), TIMBER, WOOD)
-		p(V(s * W / 2, HEIGHT, 0), V(1.1, 0.7, D + 0.8), TIMBER, WOOD, false)
-		p(V(s * W / 2, 1.1, 0), V(0.9, 1.6, D + 0.3), STONE, COBBLE, false)
+		-- A curved brace in each corner of the doorway
+		Build.beam(model, cf, V(s * DOOR / 2, 6.6, -D / 2 - 0.3), V(s * (DOOR / 2 - 1.6), 8, -D / 2 - 0.3), 0.45)
 
 		-- Door leaf: it swings open on your screen as you walk up.
 		local hinge = cf * CFrame.new(s * DOOR / 2, 0, -D / 2)
@@ -183,23 +185,50 @@ local function buildOne(parent: Instance, index: number, cf: CFrame)
 			piece_:SetAttribute("Hinge", hinge)
 			piece_:SetAttribute("Closed", hinge:ToObjectSpace(piece_.CFrame))
 			piece_:SetAttribute("Swing", -s)
+			piece_:SetAttribute("Plot", index)
 			CollectionService:AddTag(piece_, "HomeDoor")
 		end
 	end
-	p(V(0, (HEIGHT + 7.6) / 2, -D / 2), V(DOOR, HEIGHT - 7.6, 0.7), wall, Enum.Material.SmoothPlastic)
+	-- The lock: an unseen barrier in the doorway. Only the owner's own game lets them through,
+	-- and the server moves anyone else back out.
+	local lock = Kit.part(model, { name = "DoorLock", size = V(DOOR, HEIGHT - 1, 0.6), cf = cf * CFrame.new(0, HEIGHT / 2, -D / 2 + 0.1), alpha = 1, shadow = false })
+	lock.CanQuery = false
+	lock:SetAttribute("Owner", 0)
+	CollectionService:AddTag(lock, "HomeLock")
+	p(V(0, (HEIGHT + 7.6) / 2, -D / 2), V(DOOR, HEIGHT - 7.6, 0.7), wall, PLASTER)
+	Build.trim(model, cf * CFrame.new(0, 8, -D / 2 - 0.3), V(DOOR + 1.4, 0.8, 0.6))
 	p(V(0, HEIGHT, -D / 2), V(W + 0.8, 0.7, 1.1), TIMBER, WOOD, false)
 	p(V(0, HEIGHT, D / 2), V(W + 0.8, 0.7, 1.1), TIMBER, WOOD, false)
 
-	-- Gabled roof. It does not collide, so the camera can look in; the client fades it.
+	-- Pitched roof with plastered gables. It never blocks the camera, and fades while you are in.
+	local rise = 7 + (index % 3) * 0.8
+	local material = if index % 2 == 0 then Enum.Material.ClayRoofTiles else Enum.Material.RoofShingles
+	Build.roof(model, cf, W, D, HEIGHT, rise, roof, material, wall, roofPart)
+	Build.chimney(model, cf, V(W * 0.24 * (if index % 2 == 0 then 1 else -1), HEIGHT + 2, D * 0.24), rise + 0.5, roofPart)
+
+	-- Porch roof over the door
 	for _, s in { -1, 1 } do
-		roofPart(Kit.wedge(model, {
-			size = V(W + 3, 7, D / 2 + 2),
-			cf = cf * CFrame.new(0, HEIGHT + 3.7, s * (D / 4 + 1)) * CFrame.Angles(0, if s == 1 then math.pi else 0, 0),
-			color = roof, mat = Enum.Material.Slate, collide = false,
-		}))
+		p(V(s * (DOOR / 2 + 1.4), 4.4, -D / 2 - 3.6), V(0.6, 8.6, 0.6), TIMBER, WOOD)
 	end
-	roofPart(p(V(0, HEIGHT + 7.3, 0), V(W + 3.6, 0.6, 1), TIMBER, WOOD, false))
-	roofPart(p(V(W * 0.22, HEIGHT + 6, D * 0.3), V(2.2, 6, 2.2), STONE, Enum.Material.Brick, false))
+	local porch = cf * CFrame.new(0, 9.2, -D / 2 - 2.2) * CFrame.Angles(math.rad(-18), 0, 0)
+	roofPart(Kit.part(model, { size = V(DOOR + 5, 0.45, 5), cf = porch, color = roof, mat = material, collide = false }))
+	roofPart(Build.trim(model, porch * CFrame.new(0, -0.2, -2.5), V(DOOR + 5.2, 0.55, 0.3)))
+
+	-- Some cottages have a dormer window in the roof.
+	if index % 2 == 1 then
+		local dormer = cf * CFrame.new(0, HEIGHT + rise * 0.42, -D * 0.3)
+		local before = #model:GetChildren()
+		roofPart(Kit.part(model, { size = V(5, 4, 4), cf = dormer, color = wall, mat = PLASTER, collide = false }))
+		Build.window(model, dormer * CFrame.new(0, 0.1, -2.05), 2.4, 2.4, nil)
+		for _, s in { -1, 1 } do
+			Kit.part(model, { size = V(3.5, 0.45, 5), cf = dormer * CFrame.new(s * 1.45, 2.7, -0.2) * CFrame.Angles(0, 0, -s * math.rad(34)), color = roof, mat = material, collide = false })
+		end
+		for i, child in model:GetChildren() do
+			if i > before and child:IsA("BasePart") then
+				roofPart(child)
+			end
+		end
+	end
 
 	-- Ceiling lamp on a beam
 	p(V(0, HEIGHT - 0.3, 0), V(W, 0.5, 0.6), TIMBER, WOOD, false)
@@ -231,12 +260,7 @@ local function buildOne(parent: Instance, index: number, cf: CFrame)
 	p(V(W / 2 - 2.6, 2.2, -D / 2 + 4), V(3.7, 0.35, 3.8), roof, FABRIC, false)
 	p(V(W / 2 - 2.6, 2.4, -D / 2 + 7.4), V(2.8, 0.6, 1.3), C(250, 244, 230), FABRIC, false)
 	p(V(W / 2 - 2.6, 2.6, -D / 2 + 8.4), V(4, 2.6, 0.4), TIMBER, WOOD, false)
-	ask(bed, "rest", "Rest", "all")
-
-	-- A cushion by the door for your spirit
-	local cushion = Kit.pillar(model, (cf * CFrame.new(-4.8, 0.75, -D / 2 + 2.6)).Position, 0.6, 2.8, roof, FABRIC)
-	Kit.pillar(model, (cf * CFrame.new(-4.8, 1.1, -D / 2 + 2.6)).Position, 0.2, 2, CREAM, FABRIC)
-	ask(cushion, "cushion", "Let your spirit rest", "owner")
+	ask(bed, "rest", "Rest", "owner")
 
 	-- Lamp switch beside the door
 	local switch = p(V(DOOR / 2 + 1.4, 4, -D / 2 + 0.55), V(0.8, 1.2, 0.3), C(230, 190, 100), METAL, false)
@@ -260,6 +284,13 @@ local function buildOne(parent: Instance, index: number, cf: CFrame)
 	local post = p(V(-DOOR / 2 - 2.4, 1.6, -D / 2 - 2), V(0.8, 2.6, 0.8), TIMBER, WOOD)
 	ask(post, "arrange", "Arrange furniture", "owner")
 
+	-- Your spirit's pet house, beside the cottage and facing the road. Only you can use it.
+	local spot = Layout.PetHouse
+	local house = PetHouse.build(model, cf * CFrame.new(spot.x, 0, spot.z), index * 31)
+	ask(house.nest, "cushion", "Let your spirit rest", "owner")
+	ask(house.bowl, "feed", "Feed your spirit", "owner")
+	ask(house.ball, "play", "Play", "owner")
+
 	-- Mailbox by the gate
 	p(V(-6.4, 1.6, -YARD - 0.2), V(0.4, 3.2, 0.4), TIMBER, WOOD)
 	local mailbox = p(V(-6.4, 3.5, -YARD - 0.2), V(1.6, 1.2, 1.1), roof, METAL, false)
@@ -280,12 +311,14 @@ local function buildOne(parent: Instance, index: number, cf: CFrame)
 
 	local lampsOn, fireOn = true, true
 	return {
-		index = index, cf = cf, model = model, prompts = prompts, furnishings = furnishings,
+		index = index, cf = cf, model = model, prompts = prompts, furnishings = furnishings, lock = lock,
 		label = (board:FindFirstChildOfClass("SurfaceGui") :: SurfaceGui):FindFirstChildOfClass("TextLabel") :: TextLabel,
+		denLabel = house.label,
 		-- Where "go home" puts you: on the path, facing the door.
 		front = (cf * CFrame.new(0, 0, -D / 2 - 7)).Position,
 		door = (cf * CFrame.new(0, 0, -D / 2)).Position,
-		cushion = (cf * CFrame.new(-4.8, 2, -D / 2 + 2.6)).Position,
+		cushion = house.cushion,
+		cushionFace = house.face,
 		lamps = function(on: boolean?): boolean
 			lampsOn = if on == nil then not lampsOn else on
 			lampLight.Enabled = lampsOn
@@ -326,6 +359,10 @@ function Plots.render(index: number, owner: { userId: number, name: string }?, d
 	end
 	local title = if owner then `{owner.name}'s cottage` else "Empty cottage"
 	local hearts = data and data.hearts or 0
+	local ownerId = if owner then owner.userId else 0
+	plot.denLabel.Text = if owner and data and data.spiritName then `{data.spiritName}'s den  •  Bond {math.floor((data.bond or 0) / 10) + 1}` else "Spirit den"
+	plot.lock:SetAttribute("Owner", ownerId)
+	plot.model:SetAttribute("Owner", ownerId)
 	plot.label.Text = if owner and hearts > 0 then `{title}  •  {hearts} lanterns` else title
 	for _, prompt in plot.prompts do
 		prompt.ObjectText = title

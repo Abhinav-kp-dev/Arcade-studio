@@ -8,6 +8,7 @@ local Scenery = require(script.Parent.Scenery)
 local Ground = require(script.Parent.Ground)
 local Plots = require(script.Parent.Plots)
 local Guild = require(script.Parent.Guild)
+local Market = require(script.Parent.Market)
 
 local at, H = Layout.at, Layout.H
 local C = Color3.fromRGB
@@ -40,12 +41,23 @@ local function buildTerrain(_rng: Random)
 		local back, edge = plot[2] - toFront * 12, plot[2] + toFront * front
 		-- (stopping short of the south road, which runs past the inner west cottages)
 		local west, east = plot[1] - side - 2, plot[1] + side + 2
+		-- The pet house side reaches further.
+		if plot[3] == "north" then
+			west -= 14
+		else
+			east += 14
+		end
 		if plot[1] < 0 then
-			east = math.min(east, -48)
+			east = math.min(east, if plot[3] == "north" then -48 else -35)
 		end
 		Ground.surface(west, east, H, math.min(back, edge), math.max(back, edge), Enum.Material.LeafyGrass)
 		-- A path from the road to each gate
 		Ground.surface(plot[1] - 2, plot[1] + 2, H, math.min(toFront * -8, edge), math.max(toFront * -8, edge), Enum.Material.Ground)
+	end
+	-- Cobbled forecourts for the two shops
+	for _, shop in Layout.Shops do
+		local x = shop.position.X
+		Ground.surface(math.min(x - 8 * math.sign(x), x + 8 * math.sign(x)), math.max(x - 8 * math.sign(x), x + 8 * math.sign(x)), H, shop.position.Z - 12, shop.position.Z + 12, Enum.Material.Cobblestone)
 	end
 	-- Pond
 	Ground.fill(48, 88, H - 10, H - 2, -140, -112, Enum.Material.Water)
@@ -96,7 +108,7 @@ local function buildQuarters(root: Instance, rng: Random)
 
 	-- Market street, along the north road
 	local market = group(root, "Market")
-	for _, v in { { -22, -46, -1 }, { -22, -68, -1 }, { 22, -42, 1 }, { 22, -86, 1 } } do
+	for _, v in { { -22, -76, -1 }, { 22, -84, 1 } } do
 		local cf = CFrame.new(at(v[1], 0, v[2])) * CFrame.Angles(0, v[3] * math.pi / 2, 0)
 		if not Scenery.prop(market, "stall", cf) then
 			Kit.part(market, { size = Vector3.new(9, 3, 3), cf = cf * CFrame.new(0, 1.5, 0), color = WOOD, mat = Enum.Material.WoodPlanks })
@@ -194,12 +206,13 @@ local function buildCountryside(root: Instance, rng: Random, out)
 		local x, z = rng:NextNumber(-190, 190), rng:NextNumber(-150, 150)
 		local onPlot = false
 		for _, plot in Layout.Plots do
-			if math.abs(x - plot[1]) < 16 and z > plot[2] - 24 and z < plot[2] + 24 then
+			local rel = Layout.plotCFrame(plot):PointToObjectSpace(at(x, 0, z))
+			if rel.X > -29 and rel.X < 16 and math.abs(rel.Z) < 25 then
 				onPlot = true
 			end
 		end
 		local busy = (math.abs(x) < 40 and math.abs(z) < 100) or math.abs(z) < 14 or math.abs(x) < 14
-			or (x > -54 and x < -34 and z > 0) or (x > -78 and x < -16 and z < -88) or (x > 40 and x < 96 and z < -104) or (x > 126 and z > 68)
+			or (x > -54 and x < -34 and z > 0) or (math.abs(x) < 44 and z > -66 and z < -30) or (x > 4 and z > -74 and z < -54) or (x > -78 and x < -16 and z < -88) or (x > 40 and x < 96 and z < -104) or (x > 126 and z > 68)
 		if not onPlot and not busy then
 			placed += 1
 			if placed % 9 == 0 then
@@ -289,6 +302,7 @@ function Town.build(parent: Instance): any
 	buildTerrain(rng)
 	buildPlaza(parent, rng, out)
 	buildQuarters(parent, rng)
+	out.ShopPrompts = Market.build(parent)
 	buildCountryside(parent, rng, out)
 	buildGates(parent, out)
 	buildFarShore(parent, rng)

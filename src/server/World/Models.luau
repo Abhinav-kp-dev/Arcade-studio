@@ -18,7 +18,7 @@ local function buildPart(info): MeshPart?
 		return nil
 	end
 	part.TextureID = info.texture
-	-- Untextured meshes (leaf clumps) take a flat colour, so their facets catch the light.
+	-- Untextured meshes (bark and leaf clumps) take a colour and a material instead.
 	if info.color then
 		part.Color = info.color
 	end
@@ -27,7 +27,16 @@ local function buildPart(info): MeshPart?
 	part.CanCollide = false
 	part.CanQuery = false
 	part.CanTouch = false
-	part.Material = if info.name == "trunk" then Enum.Material.Wood else Enum.Material.SmoothPlastic
+	part.Material = info.material or Enum.Material.SmoothPlastic
+	-- Leaves are single sheets, so they must show from both sides.
+	if info.doubleSided then
+		local set, problem = pcall(function()
+			part.DoubleSided = true
+		end)
+		if not set then
+			warn(`[Models] leaves stay one-sided: {problem}`)
+		end
+	end
 	return part
 end
 

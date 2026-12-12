@@ -5,3 +5,7 @@ Packages/
 ServerPackages/
 sourcemap.json
 .env
+
+# Generated tree models (rebuild with tools/make_trees.py)
+tools/trees/
+__pycache__/

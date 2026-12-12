@@ -112,7 +112,7 @@ end
 
 function Ground.style()
 	terrain:SetMaterialColor(Enum.Material.Grass, Color3.fromRGB(86, 126, 66))
-	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(98, 134, 70))
+	terrain:SetMaterialColor(Enum.Material.LeafyGrass, Color3.fromRGB(84, 112, 56))
 	terrain:SetMaterialColor(Enum.Material.Rock, Color3.fromRGB(108, 104, 112))
 	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(132, 108, 80))
 	terrain:SetMaterialColor(Enum.Material.Cobblestone, Color3.fromRGB(142, 136, 132))

@@ -26,7 +26,8 @@ local function default()
 	end
 	return {
 		version = 2, revision = 0, rank = "E", reputation = 0, coin = 0, spirit = false,
-		completed = {}, trophies = {}, routes = {}, lanterns = {}, hearts = 0, lastMail = 0, owned = owned, den = {},
+		completed = {}, trophies = {}, routes = {}, lanterns = {}, hearts = 0, lastMail = 0,
+		swords = { oath = true }, sword = "oath", vest = false, tonics = 0, treats = 0, bond = 0, owned = owned, den = {},
 	}
 end
 
@@ -60,6 +61,7 @@ function PlayerData.push(player: Player)
 		completed = data.completed, trophies = data.trophies, routes = data.routes,
 		spiritKind = data.spiritKind, spiritName = data.spiritName, lanterns = data.lanterns,
 		owned = data.owned, den = data.den, saving = entry.canSave,
+		swords = data.swords, sword = data.sword, vest = data.vest, tonics = data.tonics, treats = data.treats, bond = data.bond,
 	})
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then

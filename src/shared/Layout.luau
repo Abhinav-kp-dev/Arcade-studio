@@ -25,6 +25,11 @@ local Layout = {
 	Rook = at(13, 0, 70),
 	Nera = at(19, 0, 88),
 	TrainingYard = at(-46, 0, -112),
+	-- The two shops face each other across the north road. `facing` is where the front looks.
+	Shops = {
+		smith = { position = at(-29, 0, -50), facing = Vector3.new(1, 0, 0) },
+		goods = { position = at(29, 0, -46), facing = Vector3.new(-1, 0, 0) },
+	},
 	TownMin = at(-200, 0, -160),
 	TownMax = at(200, 0, 160),
 
@@ -86,7 +91,10 @@ Layout.Plots = {
 	{ 62, -46, "south" }, { 104, -46, "south" }, { 146, -46, "south" },
 }
 -- Cottage size, and how far its yard reaches in front of and behind the plot centre.
-Layout.Cottage = { width = 22, depth = 18, yardFront = 20, yardSide = 13 }
+Layout.Cottage = { width = 22, depth = 18, yardFront = 23, yardSide = 13 }
+
+-- The pet house stands beside each cottage, in the cottage's local space.
+Layout.PetHouse = { x = -20, z = -12 }
 
 -- "north" plots sit north of their road with the door on -Z; "south" plots face +Z.
 function Layout.plotCFrame(plot: { any }): CFrame
@@ -106,6 +114,22 @@ Layout.Lanterns = {
 Layout.LostSpirits = {
 	at(-300, 0, -70), at(-350, 0, 70), at(-390, 0, -24), at(-310, 0, 34),
 	at(-420, 0, 96), at(-410, 0, -106), at(-366, 0, 128), at(-290, 0, -120),
+}
+
+-- Wickrest is a safe place: no enemy may step inside it or strike anyone in it. `margin`
+-- widens the town box.
+function Layout.inTown(position: Vector3, margin: number?): boolean
+	local m = margin or 0
+	local lo, hi = Layout.TownMin, Layout.TownMax
+	return position.X > lo.X - m and position.X < hi.X + m and position.Z > lo.Z - m and position.Z < hi.Z + m
+end
+
+-- Lantern Night is fought at the end of one of the four roads, outside the fence.
+Layout.NightFronts = {
+	{ position = at(0, 0, -232), name = "north road" },
+	{ position = at(252, 0, 0), name = "east road" },
+	{ position = at(-254, 0, 0), name = "west road" },
+	{ position = at(-44, 0, 232), name = "south road" },
 }
 
 -- Roaming enemies: {x, z, height, kinds}. They appear only while someone is near.

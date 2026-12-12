@@ -41,6 +41,13 @@ function draw.reed(p)
 	shape(p, 80, 24, 18, 18, 45, 0.2, Theme.Gold)
 end
 
+function draw.tonic(p)
+	shape(p, 50, 62, 56, 56, 0, 0.5, Color3.fromRGB(255, 120, 150))
+	shape(p, 50, 30, 20, 26, 0, 0.15)
+	shape(p, 50, 14, 30, 12, 0, 0.3, Theme.Gold)
+	shape(p, 38, 56, 12, 12, 0, 0.5)
+end
+
 function draw.ash(p)
 	shape(p, 50, 62, 52, 52, 0, 0.5, Color3.fromRGB(255, 150, 70))
 	shape(p, 50, 44, 34, 34, 45, 0.18, Color3.fromRGB(255, 150, 70))

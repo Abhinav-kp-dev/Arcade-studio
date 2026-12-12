@@ -99,7 +99,7 @@ local function add(root: Instance)
 	local data: any = {
 		kind = kind, style = style, rig = rig, smooth = root.CFrame, seed = math.random() * 10,
 		enemy = kind == "husk" or kind == "blot" or kind == "orin" or kind == "dummy", telegraphs = {}, hitAt = root:GetAttribute("HitAt"),
-		lastState = "", gait = 0,
+		lastState = "", speed = 0, walk = 0, stride = 0, turn = 0, greet = 0, joints = {},
 	}
 	actors[root] = data
 	-- Pose once at once, so a far-off actor is never left lying at the world origin.
@@ -205,7 +205,8 @@ local function poseFor(data, state: string, pose: string?, t: number, progress: 
 	local angles: { [string]: CFrame } = {}
 	local offset = CFrame.identity
 	local moving = state == "move"
-	local swing = sin(t * 9)
+	-- How much it is walking (0 to 1) and how far round the stride, both from distance covered.
+	local walk, stride = data.walk, data.stride
 	local breathe = sin(t * 2 + data.seed) * 0.03
 	local kind = data.kind
 
@@ -214,22 +215,26 @@ local function poseFor(data, state: string, pose: string?, t: number, progress: 
 		local wobble = math.max(0, 1 - since2 * 1.6)
 		angles.body = A(sin(since2 * 22) * wobble * 0.28, 0, sin(since2 * 17) * wobble * 0.16)
 	elseif kind == "spirit" or data.style == "fox" then
-		local busy = (data.speed or 0) > 2
-		angles.head = A(sin(t * 1.7) * 0.1, sin(t * 0.9) * 0.3, 0)
+		angles.head = A(sin(t * 1.7) * 0.07 * (1 - walk), sin(t * 0.9) * 0.35 * (1 - walk), 0)
 		if data.style == "owl" then
-			offset = CFrame.new(0, sin(t * 2.4 + data.seed) * 0.35, 0) * A(if busy then -0.25 else 0, 0, 0)
-			local flap = sin(t * (if busy then 14 else 7)) * (if busy then 0.8 else 0.4)
+			offset = CFrame.new(0, sin(t * 2.4 + data.seed) * 0.3, 0) * A(-0.3 * walk, 0, clamp(data.turn * 0.12, -0.5, 0.5))
+			local flap = sin(t * (7 + walk * 8)) * (0.4 + walk * 0.45)
 			angles.wingL = A(0, 0, -flap)
 			angles.wingR = A(0, 0, flap)
 		elseif data.style == "hare" then
-			local hop = if busy then math.abs(sin(t * 9)) else 0
-			offset = CFrame.new(0, hop * 1.3 + sin(t * 2 + data.seed) * 0.05, 0) * A(if busy then sin(t * 9) * 0.3 else 0, 0, 0)
-			angles.ears = A(if busy then 0.7 else sin(t * 1.3) * 0.12, 0, sin(t * 2.1) * 0.06)
-			angles.tail = A(0, sin(t * 5) * 0.25, 0)
+			-- A hop: nose up on the way off the ground, down coming in.
+			local hop = math.abs(sin(stride * 0.8)) * walk
+			local tip = cos(stride * 0.8) * (if sin(stride * 0.8) >= 0 then 1 else -1)
+			offset = CFrame.new(0, hop * 1.2 + sin(t * 2.2) * 0.02 * (1 - walk), 0) * A(tip * 0.28 * walk, 0, 0)
+			angles.ears = A(walk * 0.7 + sin(t * 1.3) * 0.1 * (1 - walk), 0, sin(t * 2.1) * 0.06)
+			angles.tail = A(0, sin(t * 5) * 0.2, 0)
 		else
-			offset = CFrame.new(0, (if data.kind == "npc" then 0.8 else 0) + sin(t * 3 + data.seed) * 0.18, 0)
-			angles.tail = A(0.5 + sin(t * 4) * 0.12, sin(t * 6) * 0.45, 0)
-			angles.tail2 = A(0.35, sin(t * 6 - 1) * 0.5, 0)
+			-- A trot: two small bounces to a stride, the head held steady against them.
+			local bounce = math.abs(sin(stride)) * walk
+			offset = CFrame.new(0, bounce * 0.3 + sin(t * 2.2) * 0.015 * (1 - walk), 0) * A(sin(stride * 2) * 0.09 * walk, 0, sin(stride) * 0.05 * walk)
+			angles.head = A(sin(t * 1.7) * 0.07 * (1 - walk) - sin(stride * 2) * 0.07 * walk, sin(t * 0.9) * 0.35 * (1 - walk), 0)
+			angles.tail = A(0.45 + sin(t * 2.5) * 0.12 - walk * 0.3, sin(t * 3 + stride * walk) * (0.3 + walk * 0.25), 0)
+			angles.tail2 = A(0.3, sin(t * 3 - 1 + stride * walk) * 0.4, 0)
 		end
 	elseif kind == "npc" then
 		angles.torso = A(breathe, 0, 0)
@@ -249,18 +254,14 @@ local function poseFor(data, state: string, pose: string?, t: number, progress: 
 	else
 		local heavy = kind == "orin"
 		local rest = if heavy then 0 else -0.25
-		local rate = if heavy then 0.6 else 1
-		local gait = sin(t * 9 * rate)
-		angles.torso = A(rest + breathe, 0, 0)
-		angles.armL = A(0.15 + breathe * 2, 0, -0.12)
-		angles.armR = A(if heavy then 0.45 else 0.15 - breathe * 2, 0, 0.12)
-		if moving then
-			angles.legL = A(gait * 0.6, 0, 0)
-			angles.legR = A(-gait * 0.6, 0, 0)
-			angles.armL = A(-gait * 0.5, 0, -0.12)
-			angles.armR = A(if heavy then 0.45 + gait * 0.15 else gait * 0.5, 0, 0.12)
-			offset = CFrame.new(0, math.abs(swing) * 0.2, 0)
-		end
+		local gait = sin(stride * (if heavy then 0.55 else 1)) * walk
+		angles.torso = A(rest - 0.12 * walk + breathe, gait * 0.12, 0)
+		angles.head = A(0.1 * walk, -gait * 0.1, 0)
+		angles.armL = A(0.15 + breathe * 2 - gait * 0.55, 0, -0.12)
+		angles.armR = A((if heavy then 0.45 else 0.15 - breathe * 2) + gait * (if heavy then 0.2 else 0.55), 0, 0.12)
+		angles.legL = A(gait * 0.7, 0, 0)
+		angles.legR = A(-gait * 0.7, 0, 0)
+		offset = CFrame.new(0, math.abs(cos(stride * (if heavy then 0.55 else 1))) * 0.18 * walk * (if heavy then 2 else 1), 0)
 		if state == "windup" then
 			local e = clamp(progress * 1.4, 0, 1)
 			local shake = sin(t * 45) * 0.04 * progress
@@ -290,10 +291,14 @@ local function poseFor(data, state: string, pose: string?, t: number, progress: 
 				angles.torso = A(rest, 1.1 * e, 0)
 				angles.armR = A(1.45 * e, 1.0 * e, 0)
 			else
-				angles.torso = A(rest - 0.65 * e, 0, 0)
-				angles.armR = A(0.75 * e, 0, 0.1)
-				angles.armL = A(0.75 * e, 0, -0.1)
-				offset = CFrame.new(0, -0.7 * e, 0)
+				-- Down hard from overhead, throwing its weight forward.
+				local down = clamp(since / 0.12, 0, 1)
+				angles.torso = A(rest + 0.3 * (1 - down) - 0.65 * down * e, 0, 0)
+				angles.armR = A((2.95 - 2.3 * down) * e, 0, 0.1)
+				angles.armL = A((2.95 - 2.3 * down) * e, 0, -0.1)
+				angles.legL = A(0.5 * down * e, 0, 0)
+				angles.legR = A(-0.35 * down * e, 0, 0)
+				offset = CFrame.new(0, -0.7 * down * e, -1.1 * down * e)
 			end
 		elseif state == "staggered" or state == "kneel" then
 			local drop = if heavy then 1.9 else 0.8
@@ -343,10 +348,41 @@ function ActorController.start()
 			local target = root.CFrame
 			data.smooth = if (data.smooth.Position - target.Position).Magnitude > 20 then target else data.smooth:Lerp(target, clamp(dt * 14, 0, 1))
 			data.hitSince = server - (root:GetAttribute("HitAt") or 0)
-			local last = data.lastAt or target.Position
-			data.speed = (data.speed or 0) * 0.8 + ((target.Position - last).Magnitude / math.max(dt, 1 / 240)) * 0.2
-			data.lastAt = target.Position
+			-- Measure what is really moving on screen, so feet keep pace with the ground.
+			local here, look = data.smooth.Position, data.smooth.LookVector
+			local moved = here - (data.lastAt or here)
+			moved = Vector3.new(moved.X, 0, moved.Z)
+			data.lastAt = here
+			local speed = math.min(moved.Magnitude / math.max(dt, 1 / 240), 40)
+			data.speed += (speed - data.speed) * clamp(dt * 8, 0, 1)
+			data.walk = clamp((data.speed - 0.4) / 5, 0, 1)
+			data.stride += math.min(moved.Magnitude, 2) * (if data.kind == "spirit" then 1.7 else 0.95)
+			local previous = data.lastLook or look
+			data.turn += (math.asin(clamp(previous:Cross(look).Y, -1, 1)) / math.max(dt, 1 / 240) - data.turn) * clamp(dt * 6, 0, 1)
+			data.lastLook = look
+
 			local offset, angles = poseFor(data, state, root:GetAttribute("Pose"), t, progress, since)
+			-- Villagers turn to whoever walks up to them.
+			if data.kind == "npc" then
+				local character = game:GetService("Players").LocalPlayer.Character
+				local you = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local wish = 0
+				if you and (you.Position - root.Position).Magnitude < 16 then
+					local rel = data.smooth:PointToObjectSpace(you.Position)
+					wish = clamp(math.atan2(-rel.X, -rel.Z), -1.9, 1.9)
+				end
+				data.greet += (wish - data.greet) * clamp(dt * 4, 0, 1)
+				offset = A(0, data.greet, 0) * offset
+			end
+			-- Ease every joint into its pose instead of snapping.
+			local ease = clamp(dt * (if state == "recover" then 34 else 16), 0, 1)
+			for _, joint in data.rig.joints do
+				local name = joint.name
+				local goal = angles[name] or CFrame.identity
+				local at = data.joints[name]
+				data.joints[name] = if at and not string.find(name, "scrap") then at:Lerp(goal, ease) else goal
+				angles[name] = data.joints[name]
+			end
 			Rigs.pose(data.rig, data.smooth * offset, angles)
 
 			if state ~= data.lastState then

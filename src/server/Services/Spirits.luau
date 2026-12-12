@@ -11,19 +11,23 @@ local Species = require(Shared.Config.Spirits)
 local Remotes = require(Shared.Remotes)
 local World = require(script.Parent.WorldService)
 local PlayerData = require(script.Parent.PlayerData)
+local Footing = require(script.Parent.Footing)
 
 local Spirits = {}
 
-local flickers: { [Player]: { root: Part, hold: Vector3? } } = {}
+type Flicker = { root: Part, hold: Vector3?, face: Vector3?, look: Vector3, walking: boolean, still: number }
+local flickers: { [Player]: Flicker } = {}
 local rescued: { [Player]: boolean } = {}
 local lastCommand: { [Player]: number } = {}
 local handlers: { (Player) -> boolean } = {}
 
+-- Where each species keeps beside you, and how high its middle sits above the ground.
 local FOLLOW = {
-	fox = Vector3.new(3.2, -1.6, 2.5),
-	owl = Vector3.new(3, 1.2, 1.5),
-	hare = Vector3.new(-3.2, -2.1, 2),
+	fox = Vector3.new(3.2, 0, 2.5),
+	owl = Vector3.new(3, 0, 1.5),
+	hare = Vector3.new(-3.2, 0, 2),
 }
+local LIFT = { fox = 0.66, hare = 0.56 } -- walkers; the owl flies at your shoulder
 
 -- A handler returns true if the command did something where the player stands.
 function Spirits.addCommandHandler(handler: (Player) -> boolean)
@@ -52,7 +56,7 @@ function Spirits.ensure(player: Player, at: Vector3?)
 	root:SetAttribute("Owner", player.UserId)
 	root:SetAttribute("State", "idle")
 	root.Parent = World.Actors
-	flickers[player] = { root = root, hold = nil }
+	flickers[player] = { root = root, hold = nil, face = nil, look = -Vector3.zAxis, walking = false, still = 0 }
 end
 
 function Spirits.despawn(player: Player)
@@ -63,10 +67,11 @@ function Spirits.despawn(player: Player)
 	end
 end
 
-function Spirits.holdAt(player: Player, position: Vector3?)
+-- `face` is the way it looks while it waits there.
+function Spirits.holdAt(player: Player, position: Vector3?, face: Vector3?)
 	local flicker = flickers[player]
 	if flicker then
-		flicker.hold = position
+		flicker.hold, flicker.face = position, face
 		flicker.root:SetAttribute("State", if position then "hold" else "idle")
 	end
 end
@@ -146,23 +151,60 @@ function Spirits.start()
 		for player, flicker in flickers do
 			local character = player.Character
 			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local species = flicker.root:GetAttribute("Species")
+			local position = flicker.root.Position
 			local goal = flicker.hold
-			local look: Vector3
+			local ahead: Vector3
 			if goal then
-				look = goal + Vector3.new(0, 0, -1)
+				ahead = flicker.face or -Vector3.zAxis
 			else
 				if not hrp then
 					continue
 				end
-				goal = (hrp.CFrame * CFrame.new(FOLLOW[flicker.root:GetAttribute("Species")] or FOLLOW.fox)).Position
-				look = (goal :: Vector3) + hrp.CFrame.LookVector
+				ahead = Vector3.new(hrp.CFrame.LookVector.X, 0, hrp.CFrame.LookVector.Z)
+				ahead = if ahead.Magnitude > 0.1 then ahead.Unit else flicker.look
+				local offset = FOLLOW[species] or FOLLOW.fox
+				local beside = (CFrame.lookAt(hrp.Position, hrp.Position + ahead) * CFrame.new(offset)).Position
+				if species == "owl" then
+					goal = beside + Vector3.new(0, 1.2, 0)
+				else
+					local ground = Footing.ground(Vector3.new(beside.X, hrp.Position.Y, beside.Z), 2, 12)
+					goal = Vector3.new(beside.X, (ground or hrp.Position.Y - 3) + (LIFT[species] or 0.6), beside.Z)
+				end
 			end
-			local pos = flicker.root.Position:Lerp(goal :: Vector3, math.min(1, dt * 5))
-			if (pos - (goal :: Vector3)).Magnitude > 60 then
-				pos = goal :: Vector3
+
+			local delta = (goal :: Vector3) - position
+			local flat = Vector3.new(delta.X, 0, delta.Z)
+			-- It waits until you have moved off a little, then trots after you.
+			if flat.Magnitude > 2 or (flicker.hold and flat.Magnitude > 0.2) then
+				flicker.walking = true
+			elseif flat.Magnitude < 0.5 then
+				flicker.walking = false
 			end
-			local flatLook = Vector3.new(look.X, pos.Y, look.Z)
-			flicker.root.CFrame = if (flatLook - pos).Magnitude > 0.1 then CFrame.lookAt(pos, flatLook) else CFrame.new(pos)
+
+			local nextPos = position
+			local heading: Vector3? = nil
+			if delta.Magnitude > 60 then
+				nextPos = goal :: Vector3
+			elseif flicker.walking and flat.Magnitude > 0.05 then
+				local step = math.min(math.min(36, flat.Magnitude * 3.5 + 2) * dt, flat.Magnitude)
+				heading = flat.Unit
+				nextPos = position + flat.Unit * step
+			end
+			nextPos = Vector3.new(nextPos.X, position.Y + ((goal :: Vector3).Y - position.Y) * math.min(1, dt * 8), nextPos.Z)
+
+			flicker.still = if heading then 0 else flicker.still + dt
+			local wish = heading
+			if not wish then
+				wish = ahead
+				-- Sitting a while, it turns to look up at you.
+				if not flicker.hold and hrp and flicker.still > 2.5 then
+					local to = Vector3.new(hrp.Position.X - nextPos.X, 0, hrp.Position.Z - nextPos.Z)
+					wish = if to.Magnitude > 0.1 then to.Unit else ahead
+				end
+			end
+			flicker.look = Footing.turn(flicker.look, wish :: Vector3, dt * 9)
+			flicker.root.CFrame = CFrame.lookAt(nextPos, nextPos + flicker.look)
 		end
 	end)
 	print("[Spirits] started")

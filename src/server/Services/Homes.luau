@@ -114,6 +114,7 @@ local NOTES = {
 
 local resting: { [number]: boolean } = {} -- userId -> spirit is on the cushion
 local thanked: { [string]: boolean } = {} -- visitor>owner, once per server
+local played: { [number]: number } = {}
 
 local actions: { [string]: (Player, any) -> () } = {
 	arrange = function(player)
@@ -141,9 +142,43 @@ local actions: { [string]: (Player, any) -> () } = {
 		end
 		local nowResting = not resting[player.UserId]
 		resting[player.UserId] = nowResting or nil
-		Spirits.holdAt(player, if nowResting then plot.cushion else nil)
+		Spirits.holdAt(player, if nowResting then plot.cushion else nil, plot.cushionFace)
 		plot.prompts.cushion.ActionText = if nowResting then "Call your spirit" else "Let your spirit rest"
-		toast(player, `{entry.data.spiritName} {if nowResting then "curls up on the cushion." else "hops up and follows."}`)
+		toast(player, `{entry.data.spiritName} {if nowResting then "curls up in the den." else "hops up and follows."}`)
+	end,
+	feed = function(player)
+		local entry = PlayerData.get(player)
+		if not entry or not entry.data.spiritKind then
+			toast(player, "You have not found your spirit yet.")
+			return
+		end
+		if (entry.data.treats or 0) < 1 then
+			toast(player, "No treats left. Wickrest Goods sells them.")
+			return
+		end
+		PlayerData.update(player, function(data)
+			data.treats -= 1
+			data.bond = (data.bond or 0) + 3
+		end)
+		Remotes.get("Fx"):FireClient(player, { kind = "sound", name = "Chime" })
+		toast(player, `{entry.data.spiritName} enjoys the treat. Bond {math.floor(entry.data.bond / 10) + 1}`)
+	end,
+	play = function(player)
+		local entry = PlayerData.get(player)
+		if not entry or not entry.data.spiritKind then
+			toast(player, "You have not found your spirit yet.")
+			return
+		end
+		if os.clock() - (played[player.UserId] or -60) < 60 then
+			toast(player, `{entry.data.spiritName} is catching their breath.`)
+			return
+		end
+		played[player.UserId] = os.clock()
+		PlayerData.update(player, function(data)
+			data.bond = (data.bond or 0) + 1
+		end)
+		Remotes.get("Fx"):FireClient(player, { kind = "sound", name = "Chime" })
+		toast(player, `{entry.data.spiritName} bats the ball around. Bond {math.floor(entry.data.bond / 10) + 1}`)
 	end,
 	mail = function(player)
 		local entry = PlayerData.get(player)
@@ -195,12 +230,40 @@ local function wakeSpirits()
 	end
 end
 
+-- Nobody but the owner stays inside a cottage, however they got there.
+local warned: { [Player]: number } = {}
+
+local function guardDoors()
+	local size = Layout.Cottage
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root then
+			continue
+		end
+		for index = 1, #Layout.Plots do
+			if owners[index] == player.UserId then
+				continue
+			end
+			local plot = Plots.get(index)
+			local at = plot.cf:PointToObjectSpace(root.Position)
+			if math.abs(at.X) < size.width / 2 and math.abs(at.Z) < size.depth / 2 and at.Y > -3 and at.Y < 16 then
+				World.travel(player, plot.front, plot.door)
+				if os.clock() - (warned[player] or 0) > 4 then
+					warned[player] = os.clock()
+					toast(player, "That is not your cottage.")
+				end
+			end
+		end
+	end
+end
+
 function Homes.start()
 	Remotes.get("Den").OnServerEvent:Connect(handle)
 	task.spawn(function()
 		while true do
 			task.wait(0.5)
 			wakeSpirits()
+			guardDoors()
 		end
 	end)
 
@@ -231,7 +294,7 @@ function Homes.start()
 		Homes.refresh(player.UserId, data)
 	end)
 	Players.PlayerRemoving:Connect(function(player)
-		resting[player.UserId] = nil
+		resting[player.UserId], played[player.UserId] = nil, nil
 		local plot = Homes.plotOf(player.UserId)
 		if plot then
 			plot.prompts.cushion.ActionText = "Let your spirit rest"

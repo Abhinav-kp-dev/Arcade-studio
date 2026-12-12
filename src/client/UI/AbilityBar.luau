@@ -16,6 +16,7 @@ local DEFS = {
 	{ id = "ash", label = "ASH", key = "T", pad = "RB", size = 70, x = 222, y = 92, color = Color3.fromRGB(170, 96, 40) },
 	{ id = "spirit", label = "SPIRIT", key = "Q", pad = "LB", size = 74, x = 46, y = 214, color = Color3.fromRGB(150, 104, 52) },
 	{ id = "sprint", label = "RUN", key = "V", pad = "L3", size = 58, x = 52, y = 118, color = Color3.fromRGB(78, 74, 128) },
+	{ id = "tonic", label = "TONIC", key = "H", pad = "UP", size = 54, x = 134, y = 38, color = Color3.fromRGB(168, 60, 96) },
 }
 
 local buttons: { [string]: any } = {}
@@ -116,6 +117,21 @@ function AbilityBar.create(screen: ScreenGui, actions: { [string]: () -> () }, c
 		end
 	end)
 	return frame
+end
+
+-- A small number on a button, such as how many tonics you carry.
+function AbilityBar.count(id: string, value: number)
+	local entry = buttons[id]
+	if not entry then
+		return
+	end
+	if not entry.badge then
+		entry.badge = make("TextLabel", {
+			Font = Theme.Heavy, TextSize = 13, TextColor3 = Theme.Ink, BackgroundColor3 = Theme.Gold, AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(20, 18), ZIndex = 9, Parent = entry.button,
+		}, { Theme.corner(6) })
+	end
+	entry.badge.Text = tostring(value)
 end
 
 function AbilityBar.press(id: string)

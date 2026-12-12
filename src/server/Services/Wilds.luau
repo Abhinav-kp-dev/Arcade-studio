@@ -1,5 +1,6 @@
 -- Life out in the valley: roaming enemies, things to gather, and Lantern Night, when the
--- whole server defends the town together. Anyone may help, and everyone who helps is paid.
+-- whole server holds one of the roads together. Anyone may help, and everyone who helps is
+-- paid. Nothing ever comes into the village itself.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -177,8 +178,10 @@ local function setNight(text: string?)
 end
 
 local function lanternNight()
-	setNight("A bell is ringing. Get to the town square!")
-	everyone({ kind = "toast", text = "🔔 Lantern Night begins in 20 seconds. Come defend the square!" })
+	local front = Layout.NightFronts[math.random(#Layout.NightFronts)]
+	local centre = front.position
+	setNight(`A bell is ringing. Husks are massing on the {front.name}!`)
+	everyone({ kind = "toast", text = `🔔 Lantern Night begins in 20 seconds. Hold the {front.name}, outside the village!` })
 	everyone({ kind = "sound", name = "Bell" })
 	task.wait(20)
 
@@ -189,9 +192,9 @@ local function lanternNight()
 		local actors = {}
 		for i = 1, count do
 			local a = i / count * math.pi * 2 + wave
-			local position = at(math.cos(a) * 44, 0, -4 + math.sin(a) * 36)
+			local position = centre + Vector3.new(math.cos(a) * 22, 0, math.sin(a) * 22)
 			table.insert(actors, Actors.spawn(if i % 3 == 0 then "blot" else "husk", position, {
-				wild = true, targets = outside, aggro = 260, bounds = { -130, 130, -100, 100 },
+				wild = true, targets = outside, aggro = 90, bounds = { centre.X - 34, centre.X + 34, centre.Z - 34, centre.Z + 34 },
 				onDeath = function(dead)
 					for player in dead.hitters do
 						helpers[player] = true
@@ -211,7 +214,7 @@ local function lanternNight()
 			if left == 0 then
 				break
 			end
-			setNight(`Wave {wave} of 3. Husks left: {left}`)
+			setNight(`Wave {wave} of 3 on the {front.name}. Husks left: {left}`)
 			task.wait(0.5)
 		end
 		for _, actor in actors do
@@ -226,7 +229,7 @@ local function lanternNight()
 	for player in helpers do
 		pay(player, if won then 25 else 10, if won then 5 else 2)
 		if player.Parent then
-			toast(player, if won then "Wickrest is safe! +25 coin, +5 reputation" else "The lanterns held, barely. +10 coin")
+			toast(player, if won then "The road is held! +25 coin, +5 reputation" else "The lanterns held, barely. +10 coin")
 		end
 	end
 	everyone({ kind = "sound", name = "Chime" })

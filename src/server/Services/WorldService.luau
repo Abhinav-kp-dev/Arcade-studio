@@ -125,6 +125,7 @@ local function buildTown(parent: Instance)
 	local out = Town.build(town)
 	World.BoardPrompt, World.NeraPrompt = out.BoardPrompt, out.NeraPrompt
 	World.PartyPrompt, World.RollOfHonour = out.PartyPrompt, out.RollOfHonour
+	World.ShopPrompts = out.ShopPrompts
 	World.Dummies = out.Dummies
 end
 

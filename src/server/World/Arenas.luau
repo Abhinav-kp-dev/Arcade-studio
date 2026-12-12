@@ -119,13 +119,13 @@ local function forest(folder, p, rng: Random, x0, x1, z0, z1, trees: number, tuf
 	-- Fewer, bigger trees, kept apart from each other.
 	local placed = {}
 	for _ = 1, trees * 3 do
-		if #placed >= math.ceil(trees * 0.45) then
+		if #placed >= math.ceil(trees * 0.6) then
 			break
 		end
 		local x, z = rng:NextNumber(x0, x1), rng:NextNumber(z0, z1)
 		local free = true
 		for _, other in placed do
-			if (x - other.X) ^ 2 + (z - other.Y) ^ 2 < 13 ^ 2 then
+			if (x - other.X) ^ 2 + (z - other.Y) ^ 2 < 11 ^ 2 then
 				free = false
 				break
 			end
@@ -135,9 +135,15 @@ local function forest(folder, p, rng: Random, x0, x1, z0, z1, trees: number, tuf
 			Scenery.greatTree(folder, p(x, 0, z), rng:NextNumber(0.58, 0.72), rng, if #placed % 4 == 1 then Vector3.new(0, 0, if z > 0 then -1 else 1) else nil)
 		end
 	end
+	-- Young trees between the old ones, then ferns, bushes and grass on the floor.
+	for _ = 1, math.ceil(trees * 0.65) do
+		Scenery.youngTree(folder, p(rng:NextNumber(x0, x1), 0, rng:NextNumber(z0, z1)), rng:NextNumber(0.5, 0.8), rng)
+	end
 	for i = 1, tufts do
 		local pos = p(rng:NextNumber(x0, x1), 0, rng:NextNumber(z0, z1))
-		if i % 6 == 0 then
+		if i % 3 == 0 then
+			Scenery.fern(folder, pos, rng:NextNumber(0.7, 1.3), rng)
+		elseif i % 7 == 0 then
 			Scenery.bush(folder, pos, rng:NextNumber(0.6, 1), rng)
 		else
 			Scenery.tuft(folder, pos, rng)

@@ -11,6 +11,12 @@ from parts, so everything is in this repo. See `docs/TESTING.md` for what has be
 | The four regions around town | `src/server/World/Valley.luau` |
 | Player cottages and furniture | `src/server/World/Plots.luau` |
 | Walk-in guild hall | `src/server/World/Guild.luau` |
+| Shared building pieces | `src/server/World/Build.luau` |
+| Pet houses | `src/server/World/PetHouse.luau` |
+| Creature ground and obstacle steering | `src/server/Services/Footing.luau` |
+| Forest tree generator (upload its files, then set the mesh ids in `Config/Models.luau`) | `tools/make_trees.py` |
+| Shop buildings | `src/server/World/Market.luau` |
+| Shop prices and swords | `src/shared/Config/Shop.luau`, `src/server/Services/Shops.luau` |
 | Pets | `src/server/Services/Spirits.luau`, `src/shared/Config/Spirits.luau` |
 | Roaming enemies, gathering, Lantern Night | `src/server/Services/Wilds.luau` |
 | Mission areas | `src/server/World/Arenas.luau` |

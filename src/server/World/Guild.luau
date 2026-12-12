@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage:WaitForChild("Shared").Layout)
 local Kit = require(script.Parent.Kit)
+local Build = require(script.Parent.Build)
 
 local Guild = {}
 
@@ -57,7 +58,7 @@ function Guild.build(parent: Instance, out)
 
 	-- Walls: stone to waist height, plaster above, dark timber frame
 	local function wall(offset: Vector3, size: Vector3)
-		p(V(offset.X, HEIGHT / 2, offset.Z), V(size.X, HEIGHT, size.Z), PLASTER, Enum.Material.SmoothPlastic)
+		p(V(offset.X, HEIGHT / 2, offset.Z), V(size.X, HEIGHT, size.Z), PLASTER, Enum.Material.Plaster)
 		p(V(offset.X, 1.8, offset.Z), V(size.X + 0.2, 3.2, size.Z + 0.2), STONE, COBBLE, false)
 	end
 	wall(V(0, 0, D / 2), V(W, 0, 1))
@@ -67,7 +68,7 @@ function Guild.build(parent: Instance, out)
 	for _, s in { -1, 1 } do
 		wall(V(s * (DOOR / 2 + side / 2), 0, -D / 2), V(side, 0, 1))
 	end
-	p(V(0, HEIGHT - 2.5, -D / 2), V(DOOR, 5, 1), PLASTER, Enum.Material.SmoothPlastic)
+	p(V(0, HEIGHT - 2.5, -D / 2), V(DOOR, 5, 1), PLASTER, Enum.Material.Plaster)
 	for _, s in { -1, 1 } do
 		-- Door posts, and the big doors standing open
 		p(V(s * (DOOR / 2 + 0.3), (HEIGHT - 5) / 2, -D / 2), V(1.2, HEIGHT - 5, 1.6), TIMBER, Enum.Material.Wood)
@@ -76,17 +77,6 @@ function Guild.build(parent: Instance, out)
 			p(V(s * W / 2, HEIGHT / 2, z), V(2, HEIGHT + 0.4, 2), TIMBER, Enum.Material.Wood)
 		end
 		p(V(s * W / 2, HEIGHT / 2, 0), V(1.6, HEIGHT, 1.2), TIMBER, Enum.Material.Wood, false)
-		-- Tall windows, glowing at the sides and front
-		for _, z in { -10, 10 } do
-			p(V(s * (W / 2 + 0.55), 8, z), V(0.1, 6, 4), C(255, 210, 140), NEON, false)
-			p(V(s * (W / 2 + 0.66), 8, z), V(0.1, 6.4, 0.3), TIMBER, Enum.Material.Wood, false)
-			p(V(s * (W / 2 + 0.66), 8, z), V(0.1, 0.3, 4.4), TIMBER, Enum.Material.Wood, false)
-		end
-		for _, x in { 13, 22 } do
-			p(V(s * x, 8, -D / 2 - 0.55), V(4, 6, 0.1), C(255, 210, 140), NEON, false)
-			p(V(s * x, 8, -D / 2 - 0.66), V(0.3, 6.4, 0.1), TIMBER, Enum.Material.Wood, false)
-			p(V(s * x, 8, -D / 2 - 0.66), V(4.4, 0.3, 0.1), TIMBER, Enum.Material.Wood, false)
-		end
 		-- Banners beside the door
 		p(V(s * 8.8, 9, -D / 2 - 0.9), V(2.4, 7, 0.2), BANNER, FABRIC, false)
 		p(V(s * 8.8, 10, -D / 2 - 1.05), V(1, 1.4, 0.1), GOLD, NEON, false)
@@ -100,16 +90,65 @@ function Guild.build(parent: Instance, out)
 	local name = p(V(0, HEIGHT - 2.4, -D / 2 - 0.8), V(13, 2.6, 0.4), TIMBER, Enum.Material.Wood, false)
 	Kit.sign(name, "WICKREST GUILD", Enum.NormalId.Front)
 
-	-- A tall gabled roof that never blocks the camera and fades while you are inside.
-	for _, s in { -1, 1 } do
-		roofPart(Kit.wedge(model, {
-			size = V(W + 5, 13, D / 2 + 3),
-			cf = base * CFrame.new(0, HEIGHT + 6.6, s * (D / 4 + 1.5)) * CFrame.Angles(0, if s == 1 then math.pi else 0, 0),
-			color = ROOF, mat = Enum.Material.Slate, collide = false,
-		}))
+	-- Outer faces: framing, stone base and shuttered windows on two floors
+	local back = base * CFrame.new(0, 0, D / 2 + 0.55) * CFrame.Angles(0, math.pi, 0)
+	Build.frame(model, back, W, HEIGHT, 6)
+	Build.plinth(model, back, W)
+	for _, x in { -18, -6, 6, 18 } do
+		Build.window(model, back * CFrame.new(x, 7, 0), 3.4, 4.4, ROOF)
 	end
-	roofPart(p(V(0, HEIGHT + 13.4, 0), V(W + 6, 0.8, 1.4), TIMBER, Enum.Material.Wood, false))
-	roofPart(p(V(W * 0.36, HEIGHT + 11, D * 0.22), V(3, 8, 3), STONE, Enum.Material.Brick, false))
+	for _, s in { -1, 1 } do
+		local flank = base * CFrame.new(s * (W / 2 + 0.55), 0, 0) * CFrame.Angles(0, -s * math.pi / 2, 0)
+		Build.frame(model, flank, D, HEIGHT, 4)
+		Build.plinth(model, flank, D)
+		for _, z in { -10, 10 } do
+			Build.window(model, flank * CFrame.new(z, 7, 0), 3.4, 4.4, ROOF)
+			Build.window(model, flank * CFrame.new(z, 13.2, 0), 2.4, 2.2, nil)
+		end
+		local front = base * CFrame.new(s * (DOOR / 2 + side / 2), 0, -D / 2 - 0.55)
+		Build.frame(model, front, side, HEIGHT, 3)
+		Build.plinth(model, front, side)
+		for _, x in { -4.4, 4.4 } do
+			Build.window(model, front * CFrame.new(x, 7, 0), 3, 4.4, ROOF, math.floor(x) + s * 3 + 20)
+			Build.window(model, front * CFrame.new(x, 13, 0), 2.6, 2.4, nil)
+		end
+		Build.wallLantern(model, base * CFrame.new(s * (DOOR / 2 + 1.6), 8, -D / 2 - 0.55))
+		-- Braces that round off the doorway, and the porch columns
+		Build.beam(model, base, V(s * DOOR / 2, 7.4, -D / 2 - 0.5), V(s * (DOOR / 2 - 3.2), HEIGHT - 5, -D / 2 - 0.5), 0.7)
+		p(V(s * (DOOR / 2 + 3.4), 0.9, -D / 2 - 5), V(2.6, 1.4, 2.6), STONE, COBBLE)
+		p(V(s * (DOOR / 2 + 3.4), 6.6, -D / 2 - 5), V(1.3, 10.4, 1.3), TIMBER, Enum.Material.Wood)
+		Build.beam(model, base, V(s * (DOOR / 2 + 3.4), 9, -D / 2 - 5), V(s * (DOOR / 2 + 0.8), 11.6, -D / 2 - 5), 0.5)
+	end
+
+	-- A great gabled roof that never blocks the camera and fades while you are inside, with a
+	-- cross gable over the door and a bell turret on the ridge.
+	local TILE = Enum.Material.RoofShingles
+	Build.roof(model, base, W, D, HEIGHT, 13, ROOF, TILE, PLASTER, roofPart)
+	Build.roof(model, base * CFrame.new(0, 0, -D / 2 + 4.4) * CFrame.Angles(0, math.pi / 2, 0), 9, 22, HEIGHT, 10, ROOF, TILE, PLASTER, roofPart)
+	local ring = Kit.pillar(model, (base * CFrame.new(0, HEIGHT + 4.4, -D / 2 - 0.6)).Position, 0.4, 5, TIMBER, Enum.Material.Wood)
+	ring.CFrame = base * CFrame.new(0, HEIGHT + 4.4, -D / 2 - 0.6) * CFrame.Angles(0, math.pi / 2, 0)
+	local glass = Kit.pillar(model, ring.Position, 0.5, 4, C(255, 210, 140), NEON)
+	glass.CFrame = ring.CFrame
+	for _, angle in { 0, math.pi / 2 } do
+		roofPart(Build.trim(model, base * CFrame.new(0, HEIGHT + 4.4, -D / 2 - 0.95) * CFrame.Angles(0, 0, angle), V(4.2, 0.25, 0.15)))
+	end
+	roofPart(ring)
+	roofPart(glass)
+	local porch = base * CFrame.new(0, 12.2, -D / 2 - 3.2) * CFrame.Angles(math.rad(-14), 0, 0)
+	roofPart(Kit.part(model, { size = V(DOOR + 10, 0.5, 7), cf = porch, color = ROOF, mat = TILE, collide = false }))
+	roofPart(Build.trim(model, porch * CFrame.new(0, -0.2, -3.5), V(DOOR + 10.2, 0.7, 0.4)))
+
+	local tower = HEIGHT + 12
+	for _, x in { -2.8, 2.8 } do
+		for _, z in { -2.8, 2.8 } do
+			roofPart(Build.trim(model, base * CFrame.new(x, tower + 3.4, z), V(0.8, 6.8, 0.8)))
+		end
+	end
+	roofPart(Build.trim(model, base * CFrame.new(0, tower + 1.2, 0), V(7, 0.6, 7)))
+	local bell = Kit.part(model, { shape = Enum.PartType.Ball, size = V(2.6, 2.6, 2.6), cf = base * CFrame.new(0, tower + 3.8, 0), color = C(214, 168, 80), mat = METAL, collide = false })
+	roofPart(bell)
+	Build.roof(model, base * CFrame.new(0, 0, 0), 5, 7, tower + 6.6, 5, ROOF, TILE, PLASTER, roofPart)
+	Build.chimney(model, base, V(W * 0.34, HEIGHT + 5, D * 0.2), 9, roofPart)
 
 	-- Rafters with hanging lamps
 	for _, x in { -16, 0, 16 } do

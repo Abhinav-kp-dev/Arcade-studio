@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Config.Balance)
 local Remotes = require(Shared.Remotes)
+local ShopConfig = require(Shared.Config.Shop)
 local Actors = require(script.Parent.Actors)
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -50,6 +51,9 @@ local function strike(player: Player, damage: number, stagger: number, range: nu
 	if not root then
 		return
 	end
+	local entry = PlayerData.get(player)
+	local sword = ShopConfig.Items[entry and entry.data.sword or "oath"] or ShopConfig.Items.oath
+	damage *= sword.Damage
 	for _, actor in Actors.inRange(root.Position, root.CFrame.LookVector, range, minDot) do
 		if actor.kind == "dummy" or actor.wild or canHit(player, actor) then
 			local amount = damage
@@ -121,12 +125,22 @@ local function technique(player: Player, name: unknown)
 	end
 end
 
+-- How each sword looks: blade length, width and colour, a glowing edge, the guard and the trail.
+local LOOKS = {
+	oath = { length = 3, width = 0.34, blade = Color3.fromRGB(214, 226, 240), edge = Color3.fromRGB(150, 220, 255), guard = Color3.fromRGB(214, 172, 90), trail = Color3.fromRGB(180, 230, 255) },
+	iron = { length = 3.7, width = 0.5, blade = Color3.fromRGB(150, 154, 164), guard = Color3.fromRGB(96, 92, 100), trail = Color3.fromRGB(230, 232, 240) },
+	moonsteel = { length = 3.9, width = 0.42, blade = Color3.fromRGB(196, 214, 255), edge = Color3.fromRGB(120, 255, 240), guard = Color3.fromRGB(150, 160, 220), trail = Color3.fromRGB(140, 250, 250), light = Color3.fromRGB(140, 220, 255) },
+	lantern = { length = 4.4, width = 0.66, blade = Color3.fromRGB(255, 214, 140), edge = Color3.fromRGB(255, 150, 50), guard = Color3.fromRGB(120, 60, 40), trail = Color3.fromRGB(255, 180, 80), light = Color3.fromRGB(255, 170, 80) },
+}
+
 -- A sword welded to the right hand: blade, guard, grip and a trail used while swinging.
 local function giveSword(player: Player, character: Model)
 	local hand = character:WaitForChild("RightHand", 5) or character:FindFirstChild("Right Arm")
 	if not hand or not hand:IsA("BasePart") or character:FindFirstChild("OathSword") then
 		return
 	end
+	local entry = PlayerData.get(player)
+	local look = LOOKS[entry and entry.data.sword or "oath"] or LOOKS.oath
 	local sword = Instance.new("Model")
 	sword.Name = "OathSword"
 	local grip = hand.CFrame * CFrame.new(0, -0.15, 0) * CFrame.Angles(math.rad(-90), 0, 0)
@@ -147,25 +161,47 @@ local function giveSword(player: Player, character: Model)
 		part.Parent = sword
 		return part
 	end
+	local middle = 0.65 + look.length / 2
 	piece("Grip", Vector3.new(0.25, 1, 0.25), Vector3.new(0, 0, 0), Color3.fromRGB(70, 44, 60), Enum.Material.Fabric)
-	piece("Guard", Vector3.new(1.1, 0.2, 0.35), Vector3.new(0, 0.58, 0), Color3.fromRGB(214, 172, 90), Enum.Material.Metal)
-	local blade = piece("Blade", Vector3.new(0.34, 3, 0.09), Vector3.new(0, 2.15, 0), Color3.fromRGB(214, 226, 240), Enum.Material.Metal)
-	piece("Edge", Vector3.new(0.08, 3, 0.11), Vector3.new(0.14, 2.15, 0), Color3.fromRGB(150, 220, 255), Enum.Material.Neon)
+	piece("Pommel", Vector3.new(0.36, 0.3, 0.36), Vector3.new(0, -0.6, 0), look.guard, Enum.Material.Metal)
+	piece("Guard", Vector3.new(look.width * 3.2, 0.2, 0.35), Vector3.new(0, 0.58, 0), look.guard, Enum.Material.Metal)
+	local blade = piece("Blade", Vector3.new(look.width, look.length, 0.09), Vector3.new(0, middle, 0), look.blade, Enum.Material.Metal)
+	piece("Tip", Vector3.new(look.width * 0.6, 0.45, 0.085), Vector3.new(0, middle + look.length / 2 + 0.2, 0), look.blade, Enum.Material.Metal)
+	if look.edge then
+		piece("Edge", Vector3.new(0.09, look.length, 0.11), Vector3.new(look.width / 2 - 0.03, middle, 0), look.edge, Enum.Material.Neon)
+	end
+	if look.light then
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness = look.light, 10, 1
+		light.Parent = blade
+	end
 	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(0, -1.4, 0)
+	a0.Position = Vector3.new(0, -look.length / 2 + 0.1, 0)
 	a0.Parent = blade
 	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, 1.5, 0)
+	a1.Position = Vector3.new(0, look.length / 2, 0)
 	a1.Parent = blade
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = a0, a1
 	trail.Lifetime = 0.16
-	trail.Color = ColorSequence.new(Color3.fromRGB(180, 230, 255))
+	trail.Color = ColorSequence.new(look.trail)
 	trail.Transparency = NumberSequence.new(0.2, 1)
 	trail.LightEmission = 0.8
 	trail.Enabled = false
 	trail.Parent = blade
 	sword.Parent = character
+end
+
+-- Swaps the sword in hand for the one now equipped.
+function Combat.refreshSword(player: Player)
+	local character = player.Character
+	if character then
+		local old = character:FindFirstChild("OathSword")
+		if old then
+			old:Destroy()
+		end
+		giveSword(player, character)
+	end
 end
 
 local function watch(player: Player)

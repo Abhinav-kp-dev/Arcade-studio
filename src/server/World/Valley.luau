@@ -106,20 +106,49 @@ local function claim(x: number, z: number, radius: number)
 	table.insert(planted[key], { x, z, radius })
 end
 
--- Places up to `count` things on dry, open, level ground. `radius` is each one's personal
--- space; the whole footprint must be on the same ground, never in water, a cliff or a hill.
-local function scatter(rng: Random, x0: number, x1: number, z0: number, z1: number, count: number, radius: number, place: (Vector3) -> ())
+-- Kinds that keep their distance from their own sort, wherever they were planted.
+local spaced: { [string]: { [string]: { { number } } } } = {}
+
+local function alone(kind: string, x: number, z: number, apart: number): boolean
+	local cells = spaced[kind] or {}
+	local cx, cz = math.floor(x / 40), math.floor(z / 40)
+	for i = cx - 1, cx + 1 do
+		for k = cz - 1, cz + 1 do
+			for _, other in cells[`{i},{k}`] or {} do
+				if (x - other[1]) ^ 2 + (z - other[2]) ^ 2 < apart * apart then
+					return false
+				end
+			end
+		end
+	end
+	return true
+end
+
+local function mark(kind: string, x: number, z: number)
+	spaced[kind] = spaced[kind] or {}
+	local key = `{math.floor(x / 40)},{math.floor(z / 40)}`
+	spaced[kind][key] = spaced[kind][key] or {}
+	table.insert(spaced[kind][key], { x, z })
+end
+
+-- Places up to `count` things on dry, open, level ground. `radius` is each one's footprint;
+-- `kind` and `apart` keep things of one sort further from each other than that. The whole
+-- footprint must be on the same ground, never in water, a cliff or a hill.
+local function scatter(rng: Random, x0: number, x1: number, z0: number, z1: number, count: number, radius: number, place: (Vector3) -> (), kind: string?, apart: number?)
 	local placed, tries = 0, 0
-	local foot = math.min(radius * 0.6, 7)
-	while placed < count and tries < count * 12 do
+	local foot = math.min(radius * 0.8, 6)
+	while placed < count and tries < count * 10 do
 		tries += 1
 		local x, z = rng:NextNumber(x0, x1), rng:NextNumber(z0, z1)
-		if clearSpot(x, z) and roomFor(x, z, radius) then
+		if clearSpot(x, z) and roomFor(x, z, radius) and (not kind or alone(kind, x, z, apart :: number)) then
 			local y = H + heightAt(x, z)
 			if Ground.level(x, z, y) and Ground.level(x - foot, z, y) and Ground.level(x + foot, z, y)
 				and Ground.level(x, z - foot, y) and Ground.level(x, z + foot, y) then
 				placed += 1
 				claim(x, z, radius)
+				if kind then
+					mark(kind, x, z)
+				end
 				place(at(x, heightAt(x, z), z))
 			end
 		end
@@ -136,6 +165,14 @@ local function terrain(rng: Random)
 		local a = i / 46 * math.pi * 2 + rng:NextNumber(-0.05, 0.05)
 		local position = Vector3.new(math.cos(a) * rng:NextNumber(830, 880), H - 24, math.sin(a) * rng:NextNumber(770, 820))
 		Ground.mountain(position, rng:NextNumber(62, 100), rng)
+	end
+
+	-- Leaf-littered floor under the deep woods, with bare earth showing through
+	Ground.surface(-744, -212, H, -268, 268, MAT.LeafyGrass)
+	Ground.surface(212, 508, H, -296, 296, MAT.LeafyGrass)
+	for _ = 1, 90 do
+		local x, z = rng:NextInteger(-180, -56) * 4, rng:NextInteger(-64, 60) * 4
+		Ground.surface(x, x + rng:NextInteger(2, 5) * 4, H, z, z + rng:NextInteger(2, 5) * 4, MAT.Ground)
 	end
 
 	-- Forest floor in Rainwood, stony ground in the highlands, mud in the marsh
@@ -202,32 +239,61 @@ local function toPath(pos: Vector3): Vector3?
 	return nil
 end
 
--- A forest: great trees, then the undergrowth between them. Every third path-side tree has a lantern.
+-- A forest: old trees first, young ones in the gaps, then everything that grows on the floor.
+-- Only now and then does a path-side tree carry a lantern.
 local function forest(folder, rng: Random, x0, x1, z0, z1, trees: number, spacing: number, low: number, high: number)
 	local beside = 0
-	scatter(rng, x0, x1, z0, z1, trees, spacing, function(pos)
+	scatter(rng, x0, x1, z0, z1, trees, 4, function(pos)
 		local hang = toPath(pos)
 		if hang then
 			beside += 1
-			if beside % 3 ~= 1 then
+			if beside % 8 ~= 1 then
 				hang = nil
 			end
 		end
-		Scenery.greatTree(folder, pos, rng:NextNumber(low, high), rng, hang)
+		-- Trees you never walk close to carry fewer clumps, which keeps the forest affordable.
+		local deep = math.abs(pos.Z) > 70 and math.abs(pos.X) > 70
+		local scale = rng:NextNumber(low, high)
+		if hang then
+			-- Keep saplings from growing into the lantern.
+			claim(pos.X + hang.X * 8 * scale, pos.Z + hang.Z * 8 * scale, 8)
+		end
+		Scenery.greatTree(folder, pos, scale, rng, hang, deep)
+	end, "tree", spacing)
+end
+
+local function saplings(folder, rng: Random, x0, x1, z0, z1, count: number)
+	scatter(rng, x0, x1, z0, z1, count, 2, function(pos)
+		Scenery.youngTree(folder, pos, rng:NextNumber(0.6, 1.1), rng)
+	end, "sapling", 7.5)
+end
+
+local function deadwood(folder, rng: Random, x0, x1, z0, z1, stumps: number, logs: number)
+	scatter(rng, x0, x1, z0, z1, logs, 5, function(pos)
+		Scenery.fallenLog(folder, pos, rng:NextNumber(0.9, 1.5), rng)
+	end)
+	scatter(rng, x0, x1, z0, z1, stumps, 3, function(pos)
+		Scenery.stump(folder, pos, rng:NextNumber(0.8, 1.4), rng)
+	end)
+end
+
+local function ferns(folder, rng: Random, x0, x1, z0, z1, count: number)
+	scatter(rng, x0, x1, z0, z1, count, 1.5, function(pos)
+		Scenery.fern(folder, pos, rng:NextNumber(0.8, 1.7), rng)
 	end)
 end
 
 local function undergrowth(folder, rng: Random, x0, x1, z0, z1, mushrooms: number, flowers: number, rocks: number, bushes: number)
-	scatter(rng, x0, x1, z0, z1, rocks, 5, function(pos)
+	scatter(rng, x0, x1, z0, z1, rocks, 4, function(pos)
 		Scenery.rock(folder, pos, rng:NextNumber(0.8, 2), rng)
 	end)
-	scatter(rng, x0, x1, z0, z1, mushrooms, 3, function(pos)
+	scatter(rng, x0, x1, z0, z1, mushrooms, 2, function(pos)
 		Scenery.mushrooms(folder, pos, rng)
 	end)
-	scatter(rng, x0, x1, z0, z1, bushes, 3, function(pos)
+	scatter(rng, x0, x1, z0, z1, bushes, 2.5, function(pos)
 		Scenery.bush(folder, pos, rng:NextNumber(0.7, 1.4), rng)
 	end)
-	scatter(rng, x0, x1, z0, z1, flowers, 2, function(pos)
+	scatter(rng, x0, x1, z0, z1, flowers, 1.5, function(pos)
 		Scenery.flowers(folder, pos, rng)
 	end)
 end
@@ -282,8 +348,11 @@ local function rainwood(root: Instance, rng: Random)
 		Scenery.lantern(folder, at(x, 0, 11), true)
 		claim(x, 11, 4)
 	end
-	forest(folder, rng, -742, -216, -262, 262, 190, 15, 0.8, 1.15)
-	undergrowth(folder, rng, -720, -216, -240, 240, 90, 170, 50, 60)
+	forest(folder, rng, -742, -214, -268, 268, 700, 15.5, 0.75, 1.15)
+	deadwood(folder, rng, -730, -214, -262, 262, 45, 40)
+	saplings(folder, rng, -742, -214, -268, 268, 580)
+	undergrowth(folder, rng, -730, -214, -262, 262, 120, 90, 60, 170)
+	ferns(folder, rng, -730, -214, -262, 262, 650)
 	drifters(folder, rng, -620, -270, -200, 200, 18, C(130, 200, 255), 0.45)
 	drifters(folder, rng, -620, -270, -200, 200, 10, C(255, 230, 150), 0.25)
 end
@@ -302,8 +371,10 @@ local function highlands(root: Instance, rng: Random)
 		Scenery.lantern(folder, at(12, heightAt(12, z), z), true)
 		claim(12, z, 4)
 	end
-	forest(folder, rng, -560, 500, -684, -178, 70, 19, 0.65, 0.95)
-	undergrowth(folder, rng, -520, 480, -670, -180, 20, 60, 70, 20)
+	forest(folder, rng, -560, 500, -684, -178, 140, 22, 0.65, 0.95)
+	saplings(folder, rng, -560, 500, -684, -178, 110)
+	undergrowth(folder, rng, -520, 480, -670, -180, 25, 60, 70, 60)
+	ferns(folder, rng, -520, 480, -670, -180, 160)
 end
 
 local function gorge(root: Instance, rng: Random)
@@ -322,8 +393,11 @@ local function gorge(root: Instance, rng: Random)
 		Scenery.lantern(folder, at(x, 0, 11), true)
 		claim(x, 11, 4)
 	end
-	forest(folder, rng, 214, 500, -292, 292, 60, 17, 0.75, 1)
-	undergrowth(folder, rng, 214, 505, -300, 300, 25, 60, 70, 25)
+	forest(folder, rng, 214, 505, -296, 296, 250, 15.5, 0.75, 1.05)
+	deadwood(folder, rng, 214, 505, -296, 296, 18, 14)
+	saplings(folder, rng, 214, 505, -296, 296, 210)
+	undergrowth(folder, rng, 214, 505, -300, 300, 35, 50, 60, 60)
+	ferns(folder, rng, 214, 505, -296, 296, 220)
 end
 
 local function marsh(root: Instance, rng: Random)
@@ -377,9 +451,12 @@ end
 local function corners(root: Instance, rng: Random)
 	local folder = group(root, "Woods")
 	for _, box in { { -740, -440, -640, -274 }, { 280, 500, -640, -312 }, { -740, -440, 274, 640 }, { 440, 500, 312, 640 }, { -430, -220, -372, -268 }, { -430, -220, 268, 420 } } do
-		forest(folder, rng, box[1], box[2], box[3], box[4], math.floor((box[2] - box[1]) * (box[4] - box[3]) / 2800), 18, 0.8, 1.1)
+		local area = (box[2] - box[1]) * (box[4] - box[3])
+		forest(folder, rng, box[1], box[2], box[3], box[4], math.floor(area / 1100), 17, 0.8, 1.1)
+		saplings(folder, rng, box[1], box[2], box[3], box[4], math.floor(area / 2000))
+		ferns(folder, rng, box[1], box[2], box[3], box[4], math.floor(area / 1500))
 	end
-	forest(folder, rng, 604, 740, -640, 640, 46, 20, 0.7, 1)
+	forest(folder, rng, 604, 740, -640, 640, 90, 19, 0.7, 1)
 end
 
 ---------------------------------------------------------------- landmarks
@@ -441,6 +518,7 @@ end
 function Valley.build(parent: Instance): { [string]: Model }
 	local rng = Random.new(2121) -- fixed seed: the same valley every time
 	table.clear(planted)
+	table.clear(spaced)
 	terrain(rng)
 	rainwood(parent, rng)
 	highlands(parent, rng)

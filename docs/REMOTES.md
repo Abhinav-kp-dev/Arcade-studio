@@ -11,6 +11,7 @@ Agree here first, then add the name to `NAMES` in `src/shared/Remotes.luau`.
 | Ping | client -> server | `"Follow"`, `"Danger"`, `"Light Here"` | 1.5 s cooldown, sent to your party only |
 | Board | client -> server | `"accept", contractId` or `"abandon"` | near the board, unlocked, party leader, a free arena slot (12 per contract) |
 | Party | client -> server | `"invite"/"accept", userId` or `"leave"` | same server, max 4, invite expires after 30 s |
+| Shop | client -> server | `"buy", itemId`, `"equip", swordId` or `"use"` (drink a tonic) | at that shop's counter to buy, enough coin, sword owned, 0.2 s apart |
 | Den | client -> server | `"buy", itemId` or `"place", itemId, slot` | enough earned coin, item owned, slot 1-6 |
 | Spirit | client -> server | `"rescue"` or `"choose", species, nameIndex` | no spirit yet, near your hiding spot, species and name from `Config/Spirits` |
 | Ready | client -> server | none; asks for the profile again after the client has loaded | 2 s throttle |

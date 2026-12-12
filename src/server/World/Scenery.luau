@@ -64,27 +64,52 @@ function Scenery.hangingLantern(parent, top: Vector3, drop: number)
 			Kit.part(parent, { size = Vector3.new(0.14, 1.7, 0.14), pos = at + Vector3.new(x, 0, z), color = DARKWOOD, mat = Enum.Material.Metal, collide = false, shadow = false })
 		end
 	end
-	Kit.light(glass, WARM, 18, 1.1)
+	-- No PointLight here: this close to the crown it turns the leaves gold. The neon glass glows by itself.
+end
+
+-- No two crowns alike: each clump is nudged, resized and shaded, and some trees lose one.
+local function varyCrown(model: Model, scale: number, rng: Random, deep: boolean?)
+	local clumps = {}
+	for _, part in model:GetChildren() do
+		if part.Name == "canopy" then
+			table.insert(clumps, part :: BasePart)
+		end
+	end
+	local spare = if deep then 2 elseif rng:NextNumber() < 0.45 then 1 else 0
+	for _ = 1, spare do
+		if #clumps > 3 then
+			table.remove(clumps, rng:NextInteger(2, #clumps)):Destroy()
+		end
+	end
+	local shade = rng:NextNumber(-0.05, 0.07)
+	-- Leaf meshes that wrap their own branches must stay where they are; only loose clumps move.
+	local loose = #clumps > 2
+	for _, part in clumps do
+		if loose then
+			part.CFrame += Vector3.new(rng:NextNumber(-1.4, 1.4), rng:NextNumber(-0.8, 1.4), rng:NextNumber(-1.4, 1.4)) * scale
+			part.Size *= rng:NextNumber(0.86, 1.16)
+		end
+		local h, sat, v = part.Color:ToHSV()
+		part.Color = Color3.fromHSV(h + rng:NextNumber(-0.02, 0.02), sat, math.clamp(v + shade, 0.2, 0.62))
+		part:AddTag("Foliage")
+		part.CanQuery = true -- so the camera can find it and fade it
+	end
 end
 
 -- The great forest tree: a thick mossy trunk and a broad crown high enough to walk under.
 -- `hang` is a direction to hang a lantern toward, for the trees that carry one.
-function Scenery.greatTree(parent, pos: Vector3, scale: number, rng: Random, hang: Vector3?)
-	local kind = if rng:NextNumber() < 0.55 then "greatoak" else "greatoak2"
-	local model = Scenery.prop(parent, kind, turned(pos - Vector3.new(0, 0.4, 0), rng), scale)
-	local canopyFloor = 12 * scale
+function Scenery.greatTree(parent, pos: Vector3, scale: number, rng: Random, hang: Vector3?, deep: boolean?)
+	local pick = rng:NextNumber()
+	local kind = if pick < 0.4 then "greatoak" elseif pick < 0.7 then "greatoak2" else "greatoak3"
+	local model = Scenery.prop(parent, kind, turned(pos - Vector3.new(0, 0.2, 0), rng), scale)
+	local canopyFloor = 14 * scale
 	if model then
-		for _, part in model:GetChildren() do
-			if part.Name == "canopy" then
-				part:AddTag("Foliage")
-				part.CanQuery = true -- so the camera can find it and fade it
-			end
-		end
+		varyCrown(model, scale, rng, deep)
 	else
 		Kit.pillar(parent, pos + Vector3.new(0, 7 * scale, 0), 14 * scale, 3.4 * scale, WOOD, Enum.Material.Wood)
-		local green = Color3.fromRGB(92 + rng:NextInteger(0, 30), 146, 60)
+		local green = Color3.fromRGB(70 + rng:NextInteger(0, 24), 110, 46)
 		for _, o in { Vector3.new(0, 20, 0), Vector3.new(8, 16, 2), Vector3.new(-8, 17, -2), Vector3.new(1, 16, 8), Vector3.new(-2, 17, -8) } do
-			local leaves = blob(parent, Vector3.new(16, 9, 16) * scale, pos + o * scale, green, Enum.Material.Grass)
+			local leaves = blob(parent, Vector3.new(16, 9, 16) * scale, pos + o * scale, green, Enum.Material.LeafyGrass)
 			leaves:AddTag("Foliage")
 		end
 	end
@@ -93,6 +118,56 @@ function Scenery.greatTree(parent, pos: Vector3, scale: number, rng: Random, han
 		local side = hang.Unit * 8 * scale
 		Scenery.hangingLantern(parent, pos + side + Vector3.new(0, canopyFloor + 1, 0), math.max(2, canopyFloor - 8))
 	end
+end
+
+-- A slender young tree that fills the space between the old ones.
+function Scenery.youngTree(parent, pos: Vector3, scale: number, rng: Random)
+	local model = Scenery.prop(parent, "youngtree", turned(pos - Vector3.new(0, 0.3, 0), rng), scale)
+	if model then
+		varyCrown(model, scale * 0.6, rng)
+		local trunk = model:FindFirstChild("trunk") :: BasePart?
+		if trunk then
+			trunk.CastShadow = false
+		end
+	else
+		Kit.pillar(parent, pos + Vector3.new(0, 8 * scale, 0), 16 * scale, 1.1 * scale, WOOD, Enum.Material.Wood)
+		blob(parent, Vector3.new(9, 6, 9) * scale, pos + Vector3.new(0, 17 * scale, 0), Color3.fromRGB(70, 108, 46), Enum.Material.LeafyGrass)
+	end
+	solid(parent, CFrame.new(pos + Vector3.new(0, 4 * scale, 0)), Vector3.new(1.4 * scale, 8 * scale, 1.4 * scale))
+end
+
+function Scenery.fern(parent, pos: Vector3, scale: number, rng: Random)
+	local model = Scenery.prop(parent, "fern", turned(pos - Vector3.new(0, 0.35 * scale, 0), rng), scale)
+	if model then
+		for _, part in model:GetChildren() do
+			(part :: BasePart).CastShadow = false
+		end
+		return
+	end
+	for i = 0, 6 do
+		local a = i / 7 * math.pi * 2 + rng:NextNumber()
+		local frond = Kit.part(parent, {
+			size = Vector3.new(0.7, 0.12, 2.6) * scale,
+			cf = CFrame.new(pos + Vector3.new(0, 0.9 * scale, 0)) * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -1.1 * scale) * CFrame.Angles(math.rad(22), 0, 0),
+			color = Color3.fromRGB(64, 112, 46), mat = Enum.Material.LeafyGrass, collide = false, shadow = false,
+		})
+		frond.CanQuery = false
+	end
+end
+
+function Scenery.stump(parent, pos: Vector3, scale: number, rng: Random)
+	if not Scenery.prop(parent, "stump", turned(pos - Vector3.new(0, 0.3, 0), rng), scale) then
+		Kit.pillar(parent, pos + Vector3.new(0, 1.4 * scale, 0), 2.8 * scale, 3 * scale, WOOD, Enum.Material.Wood)
+	end
+	solid(parent, CFrame.new(pos + Vector3.new(0, 1.2 * scale, 0)), Vector3.new(2 * scale, 2.4 * scale, 2 * scale))
+end
+
+function Scenery.fallenLog(parent, pos: Vector3, scale: number, rng: Random)
+	local cf = turned(pos - Vector3.new(0, 0.25, 0), rng)
+	if not Scenery.prop(parent, "log", cf, scale) then
+		Kit.part(parent, { size = Vector3.new(9, 1.8, 1.8) * scale, cf = cf * CFrame.new(0, 0.9 * scale, 0), color = WOOD, mat = Enum.Material.Wood })
+	end
+	solid(parent, cf * CFrame.new(0, 0.9 * scale, 0), Vector3.new(8, 1.6, 1.8) * scale)
 end
 
 -- Older callers ask for pines and round trees; both are great trees now.

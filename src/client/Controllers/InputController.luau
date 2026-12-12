@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Config.Balance)
+local ShopConfig = require(Shared.Config.Shop)
 local Remotes = require(Shared.Remotes)
 local ActorController = require(script.Parent.ActorController)
 local EffectsController = require(script.Parent.EffectsController)
@@ -16,7 +17,7 @@ local player = Players.LocalPlayer
 local readyAt: { [string]: number } = {}
 local comboIndex, comboAt = 0, 0
 
-local DURATION = { attack = Balance.Attack.Cooldown, dodge = Balance.Dodge.Cooldown, reed = Balance.ReedStep.Cooldown, ash = Balance.AshArc.Cooldown, spirit = Balance.Spirit.Cooldown }
+local DURATION = { attack = Balance.Attack.Cooldown, dodge = Balance.Dodge.Cooldown, reed = Balance.ReedStep.Cooldown, ash = Balance.AshArc.Cooldown, spirit = Balance.Spirit.Cooldown, tonic = ShopConfig.TonicCooldown }
 
 -- Set by the HUD so keys and gamepad buttons animate the on-screen buttons too.
 InputController.onPress = function(_id: string) end
@@ -159,6 +160,20 @@ function InputController.spirit()
 	Remotes.get("SpiritCommand"):FireServer()
 end
 
+-- Set from your profile, so the button only cools down when there is something to drink.
+InputController.tonics = 0
+
+function InputController.tonic()
+	local _, humanoid = body()
+	if not humanoid then
+		return
+	end
+	if InputController.tonics > 0 and humanoid.Health < humanoid.MaxHealth and not use("tonic", InputController.tonic) then
+		return
+	end
+	Remotes.get("Shop"):FireServer("use")
+end
+
 local WALK, RUN = 16, 25
 local running = false
 
@@ -189,6 +204,8 @@ function InputController.start()
 		[Enum.KeyCode.T] = InputController.ash,
 		[Enum.KeyCode.Q] = InputController.spirit,
 		[Enum.KeyCode.V] = InputController.sprint,
+		[Enum.KeyCode.H] = InputController.tonic,
+		[Enum.KeyCode.DPadUp] = InputController.tonic,
 		[Enum.KeyCode.ButtonL3] = InputController.sprint,
 		[Enum.KeyCode.Z] = function()
 			InputController.ping("Follow")

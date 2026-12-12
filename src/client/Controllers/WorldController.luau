@@ -155,11 +155,31 @@ local function homes()
 		end
 	end)
 
-	-- Doors: each leaf turns about its hinge. 0 is shut, 1 is open.
+	-- Doors open for their owner only. Your own lock is lifted in your game, so you walk
+	-- through while everyone else's stays solid.
+	task.spawn(function()
+		while true do
+			for _, lock in CollectionService:GetTagged("HomeLock") do
+				local part = lock :: BasePart
+				part.CanCollide = part:GetAttribute("Owner") ~= player.UserId
+			end
+			task.wait(0.3)
+		end
+	end)
+
+	local function ownerRoot(part: Instance): BasePart?
+		local model = part.Parent
+		local ownerId = model and model:GetAttribute("Owner")
+		local owner = ownerId and ownerId ~= 0 and Players:GetPlayerByUserId(ownerId :: number)
+		local character = owner and owner.Character
+		return character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	end
+
+	-- Each leaf turns about its hinge. 0 is shut, 1 is open.
 	RunService.RenderStepped:Connect(function(dt)
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		for _, part in CollectionService:GetTagged("HomeDoor") do
 			local hinge = part:GetAttribute("Hinge") :: CFrame
+			local root = ownerRoot(part)
 			local near = root ~= nil and ((root :: BasePart).Position - hinge.Position).Magnitude < 12
 			local from = opened[part] or 0
 			local goal = if near then 1 else 0

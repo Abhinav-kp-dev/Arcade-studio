@@ -8,7 +8,9 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Config.Balance)
 local Remotes = require(Shared.Remotes)
+local Layout = require(Shared.Layout)
 local World = require(script.Parent.WorldService)
+local Footing = require(script.Parent.Footing)
 
 local Actors = {}
 
@@ -114,7 +116,7 @@ local function livingTargets(actor)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local hrp = character and character:FindFirstChild("HumanoidRootPart")
-		if humanoid and hrp and humanoid.Health > 0 then
+		if humanoid and hrp and humanoid.Health > 0 and not Layout.inTown(hrp.Position, 2) then
 			table.insert(list, { player = player, position = hrp.Position })
 		end
 	end
@@ -227,19 +229,92 @@ local function resolve(actor, attack)
 	end
 end
 
+-- Keeps enemies from standing inside one another.
+local function crowding(actor, position: Vector3): Vector3
+	local push = Vector3.zero
+	local mine = if actor.kind == "orin" then 3.5 else 1.8
+	for other in active do
+		if other ~= actor and other.alive and other.kind ~= "dummy" then
+			local away = flat(position - other.root.Position)
+			local room = mine + (if other.kind == "orin" then 3.5 else 1.8)
+			local gap = away.Magnitude
+			if gap < room and gap > 0.05 then
+				push += away.Unit * (room - gap)
+			end
+		end
+	end
+	return push
+end
+
 local function move(actor, goal: Vector3, speed: number, dt: number, face: Vector3)
 	local pos = actor.root.Position
 	local delta = flat(goal - pos)
 	local nextPos = pos
+	local heading: Vector3? = nil
 	if delta.Magnitude > 0.2 then
-		nextPos = pos + delta.Unit * math.min(speed * dt, delta.Magnitude)
+		local step = math.min(speed * dt, delta.Magnitude)
+		local direction = Footing.steer(pos, delta.Unit, step + (if actor.kind == "orin" then 3 else 1.6))
+		if direction then
+			nextPos = pos + direction * step
+			-- Going round something: look where you are going.
+			if direction:Dot(delta.Unit) < 0.9 then
+				heading = direction
+			end
+		end
 	end
+	nextPos += crowding(actor, nextPos) * math.min(1, dt * 4)
 	local b = actor.bounds
 	if b then
 		nextPos = Vector3.new(math.clamp(nextPos.X, b[1], b[2]), nextPos.Y, math.clamp(nextPos.Z, b[3], b[4]))
 	end
-	local look = flat(face - nextPos)
-	actor.root.CFrame = if look.Magnitude > 0.1 then CFrame.lookAt(nextPos, nextPos + look) else CFrame.new(nextPos) * actor.root.CFrame.Rotation
+	-- Never into the village: push back out across the nearest edge.
+	if actor.wild and Layout.inTown(nextPos, 8) then
+		local lo, hi = Layout.TownMin, Layout.TownMax
+		local x, z = nextPos.X, nextPos.Z
+		local west, east, north, south = x - (lo.X - 8), (hi.X + 8) - x, z - (lo.Z - 8), (hi.Z + 8) - z
+		local nearest = math.min(west, east, north, south)
+		if nearest == west then
+			x = lo.X - 8
+		elseif nearest == east then
+			x = hi.X + 8
+		elseif nearest == north then
+			z = lo.Z - 8
+		else
+			z = hi.Z + 8
+		end
+		nextPos = Vector3.new(x, nextPos.Y, z)
+	end
+	-- Walk on the slope underfoot, without stepping up walls or off drops.
+	local ground = Footing.ground(nextPos, 3, 4)
+	if ground then
+		nextPos = Vector3.new(nextPos.X, pos.Y + (ground - pos.Y) * math.min(1, dt * 12), nextPos.Z)
+	end
+	local look = heading or flat(face - nextPos)
+	if look.Magnitude > 0.1 then
+		local facing = Footing.turn(flat(actor.root.CFrame.LookVector), look.Unit, dt * (if actor.kind == "orin" then 5 else 10))
+		actor.root.CFrame = CFrame.lookAt(nextPos, nextPos + facing)
+	else
+		actor.root.CFrame = CFrame.new(nextPos) * actor.root.CFrame.Rotation
+	end
+end
+
+-- With nobody to chase, a camp's creatures drift about their patch.
+local function wander(actor, dt: number)
+	local t = now()
+	if t >= (actor.wanderAt or 0) then
+		actor.wanderAt = t + math.random(30, 70) / 10
+		local angle = math.random() * math.pi * 2
+		actor.wanderGoal = actor.home + Vector3.new(math.cos(angle), 0, math.sin(angle)) * math.random(2, 8)
+	end
+	local goal = actor.wanderGoal
+	if goal and flat(goal - actor.root.Position).Magnitude > 1 then
+		move(actor, goal, actor.cfg.Speed * 0.35, dt, goal)
+		if actor.state ~= "move" then
+			setState(actor, "move")
+		end
+	elseif actor.state ~= "idle" then
+		setState(actor, "idle")
+	end
 end
 
 local function startAttack(actor, target)
@@ -308,7 +383,9 @@ local function step(actor, dt: number)
 	end
 
 	if not best then
-		if flat(actor.home - actor.root.Position).Magnitude > 1 then
+		if actor.wild and flat(actor.home - actor.root.Position).Magnitude <= 10 then
+			wander(actor, dt)
+		elseif flat(actor.home - actor.root.Position).Magnitude > 1 then
 			move(actor, actor.home, actor.cfg.Speed, dt, actor.home)
 			if actor.state ~= "move" then
 				setState(actor, "move")
