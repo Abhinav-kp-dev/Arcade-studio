@@ -1,17 +1,20 @@
 # Remote contract (frontend <-> backend)
 
-Agree on a remote HERE before either side builds against it. Then add its name to `NAMES` in `src/shared/Remotes.luau`.
+Agree here first, then add the name to `NAMES` in `src/shared/Remotes.luau`.
 
-| Name | Direction | Payload | Server validates | Owner |
-|---|---|---|---|---|
-| Attack | client -> server | none | 0.5s cooldown, player alive, husk within 9 studs | backend |
-| SpiritCommand | client -> server | `socketId: string` | string <= 32 chars, 0.5s cooldown, sender is in the active run, step is "light", socket id matches, player within 25 studs | backend |
-| MissionState | server -> client | `{ step: string, text: string, runId: string? }` | n/a (display only) | backend sends, frontend renders |
+| Name | Direction | Payload | Server checks |
+|---|---|---|---|
+| Attack | client -> server | none | cooldown, alive, range, facing arc, target belongs to your run |
+| Dodge | client -> server | none | cooldown, alive (grants brief invulnerability) |
+| Technique | client -> server | `"reed"` or `"ash"` | cooldown, alive, range, arc |
+| SpiritCommand | client -> server | none | you have Flicker, cooldown, you are within range of an open socket in your run |
+| Ping | client -> server | `"Follow"`, `"Danger"`, `"Light Here"` | 1.5 s cooldown, sent to your party only |
+| Board | client -> server | `"accept", contractId` or `"abandon"` | near the board, unlocked, party leader, area free |
+| Party | client -> server | `"invite"/"accept", userId` or `"leave"` | same server, max 4, invite expires after 30 s |
+| Den | client -> server | `"buy", itemId` or `"place", itemId, slot` | enough earned coin, item owned, slot 1-6 |
+| MissionState | server -> client | `{active, contract, runId, title, text, marker, progress, socket}` | display only |
+| Fx | server -> client | `{kind, ...}` (hit, swing, dash, hurt, dialogue, reward, board, den, invite, ping, sound, music, cinematic, burst, shake, toast) | display only |
+| Profile | server -> client | rank, reputation, coin, spirit, completed, trophies, routes, owned, den, saving | display only |
+| PartyState | server -> client | `{leader, members}` | display only |
 
-`step` values: `fight`, `light`, `cross`, `claim`, `done`, `busy`.
-
-Not remotes: accepting the contract, sealing the far anchor and claiming the reward are `ProximityPrompt.Triggered` events handled on the server.
-
-Rules
-- The server decides everything that counts (currency, damage, rewards). The client only displays.
-- Never trust client arguments: check types, ranges, cooldowns, and ownership.
+Rules: the server decides everything that counts (damage, rewards, unlocks). The client only displays and asks.

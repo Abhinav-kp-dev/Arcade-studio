@@ -1,106 +1,101 @@
---!strict
--- Flicker: a follow-offset part. The server owns every gameplay outcome; this module only
--- moves the spirit and forwards validated-shape commands to the Missions handler.
--- Owner: backend.
-
+-- Flicker, the companion. The server moves it and owns every command outcome; the client
+-- draws the fox. Missions open "sockets"; a command succeeds only near an open one.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Balance = require(Shared.Config.Balance)
+local Layout = require(Shared.Layout)
 local Remotes = require(Shared.Remotes)
-local Config = require(Shared.Config.OldBridge)
-local World = require(script.Parent.PrototypeWorld)
-
-type Flicker = { part: Part, hold: Vector3? }
+local World = require(script.Parent.WorldService)
 
 local Spirits = {}
 
-local flickers: { [Player]: Flicker } = {}
+local flickers: { [Player]: { root: Part, hold: Vector3? } } = {}
 local lastCommand: { [Player]: number } = {}
-local commandHandler: ((Player, string) -> ())? = nil
+local commandHandler: ((Player) -> ())? = nil
 
-function Spirits.setCommandHandler(handler: (Player, string) -> ())
+function Spirits.setCommandHandler(handler: (Player) -> ())
 	commandHandler = handler
 end
 
-function Spirits.spawn(player: Player)
-	Spirits.despawn(player)
-
-	local part = Instance.new("Part")
-	part.Name = "Flicker_" .. player.Name
-	part.Shape = Enum.PartType.Ball
-	part.Size = Vector3.new(1.5, 1.5, 1.5)
-	part.Color = Color3.fromRGB(255, 160, 60)
-	part.Material = Enum.Material.Neon
-	part.Anchored = true
-	part.CanCollide = false
-	local light = Instance.new("PointLight")
-	light.Range = 12
-	light.Color = Color3.fromRGB(255, 170, 80)
-	light.Parent = part
-	part.Parent = World.Folder
-
-	flickers[player] = { part = part, hold = nil }
+function Spirits.ensure(player: Player, at: Vector3?)
+	if flickers[player] then
+		return
+	end
+	local root = Instance.new("Part")
+	root.Name = "flicker"
+	root.Size = Vector3.one
+	root.Transparency = 1
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanQuery = false
+	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	root.Position = at or (if hrp then (hrp :: BasePart).Position else Layout.Spawn)
+	root:SetAttribute("Kind", "flicker")
+	root:SetAttribute("Owner", player.UserId)
+	root:SetAttribute("State", "idle")
+	root.Parent = World.Actors
+	flickers[player] = { root = root, hold = nil }
 end
 
 function Spirits.despawn(player: Player)
 	local flicker = flickers[player]
 	if flicker then
 		flickers[player] = nil
-		flicker.part:Destroy()
+		flicker.root:Destroy()
 	end
 end
 
--- Send Flicker to rest at a world position (nil = follow the player again).
 function Spirits.holdAt(player: Player, position: Vector3?)
 	local flicker = flickers[player]
 	if flicker then
 		flicker.hold = position
-	end
-end
-
-local function handleCommand(player: Player, socketId: unknown)
-	if typeof(socketId) ~= "string" or #socketId > 32 then
-		return
-	end
-	local now = os.clock()
-	if now - (lastCommand[player] or 0) < Config.SpiritCommandCooldown then
-		return
-	end
-	lastCommand[player] = now
-
-	if commandHandler then
-		commandHandler(player, socketId)
+		flicker.root:SetAttribute("State", if position then "hold" else "idle")
 	end
 end
 
 function Spirits.start()
-	Remotes.get("SpiritCommand").OnServerEvent:Connect(handleCommand)
+	Remotes.get("SpiritCommand").OnServerEvent:Connect(function(player)
+		local t = os.clock()
+		if not flickers[player] or t - (lastCommand[player] or 0) < Balance.Spirit.Cooldown then
+			return
+		end
+		lastCommand[player] = t
+		if commandHandler then
+			commandHandler(player)
+		end
+	end)
 
-	Players.PlayerRemoving:Connect(function(player: Player)
+	Players.PlayerRemoving:Connect(function(player)
 		lastCommand[player] = nil
 		Spirits.despawn(player)
 	end)
 
-	RunService.Heartbeat:Connect(function(dt: number)
+	RunService.Heartbeat:Connect(function(dt)
 		for player, flicker in flickers do
-			local target: Vector3
-			if flicker.hold then
-				target = flicker.hold
+			local character = player.Character
+			local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+			local goal = flicker.hold
+			local look: Vector3
+			if goal then
+				look = goal + Vector3.new(0, 0, -1)
 			else
-				local character = player.Character
-				local root = if character then character:FindFirstChild("HumanoidRootPart") :: BasePart? else nil
-				if not root then
+				if not hrp then
 					continue
 				end
-				target = root.Position + Vector3.new(3, 3, 3)
+				goal = (hrp.CFrame * CFrame.new(3.2, -1.6, 2.5)).Position
+				look = (goal :: Vector3) + hrp.CFrame.LookVector
 			end
-			target += Vector3.new(0, math.sin(os.clock() * 3) * 0.4, 0)
-			flicker.part.Position = flicker.part.Position:Lerp(target, math.min(1, dt * 6))
+			local pos = flicker.root.Position:Lerp(goal :: Vector3, math.min(1, dt * 5))
+			if (pos - (goal :: Vector3)).Magnitude > 60 then
+				pos = goal :: Vector3
+			end
+			local flatLook = Vector3.new(look.X, pos.Y, look.Z)
+			flicker.root.CFrame = if (flatLook - pos).Magnitude > 0.1 then CFrame.lookAt(pos, flatLook) else CFrame.new(pos)
 		end
 	end)
-
 	print("[Spirits] started")
 end
 

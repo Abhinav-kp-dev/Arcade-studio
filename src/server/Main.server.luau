@@ -1,17 +1,25 @@
---!strict
--- Server entry point. Each system lives in Services/ and exposes start().
-
+-- Server entry point: build the world, start the systems, then place the townsfolk.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local GameConfig = require(Shared.Config.GameConfig)
-require(Shared.Remotes) -- creates the RemoteEvents before anything else needs them
+local Layout = require(Shared.Layout)
+require(Shared.Remotes) -- create the RemoteEvents first
 
 local Services = script.Parent.Services
+local Contracts = script.Parent.Contracts
 
--- Order matters: data and world first, Missions last (it wires the others together).
-for _, name in { "PlayerData", "PrototypeWorld", "Combat", "Spirits", "Missions", "Parties" } do
+-- Order matters: world and data first, Missions after the systems it wires together.
+for _, name in { "WorldService", "PlayerData", "Actors", "Combat", "Spirits", "Parties", "Den" } do
 	require(Services[name]).start()
 end
+require(Services.Missions).start({
+	rain = require(Contracts.Rain),
+	marker = require(Contracts.Marker),
+	warden = require(Contracts.Warden),
+})
 
-print(`[{GameConfig.GameName}] server started`)
+local Actors = require(Services.Actors)
+Actors.npc("Captain Mira", Layout.Mira, Vector3.new(0, 0, 1), "mira")
+Actors.npc("Surveyor Nera", Layout.Nera, Vector3.new(-1, 0, -1), "nera")
+
+print("[Lantern Oath] server started")

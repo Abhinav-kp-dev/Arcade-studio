@@ -1,13 +1,16 @@
---!strict
--- Client entry point. Each controller lives in Controllers/ and exposes start().
-
+-- Client entry point. Every event listener is connected before the first frame of play.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local GameConfig = require(Shared.Config.GameConfig)
+require(Shared.Remotes)
 
-local UIController = require(script.Parent.Controllers.UIController)
+local Controllers = script.Parent:WaitForChild("Controllers")
 
-UIController.start()
+for _, name in { "UIController", "EffectsController", "DenController" } do
+	require(Controllers:WaitForChild(name)).start()
+end
+for _, name in { "InputController", "ActorController" } do
+	task.spawn(require(Controllers:WaitForChild(name)).start)
+end
 
-print(`[{GameConfig.GameName}] client started`)
+print("[Lantern Oath] client started")

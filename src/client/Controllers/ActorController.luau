@@ -1,0 +1,336 @@
+-- Draws every actor from the server's state: model, procedural animation, attack telegraphs,
+-- health bars, hit flashes and death.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Rigs = require(script.Parent.Parent.Visuals.Rigs)
+local Assets = require(ReplicatedStorage:WaitForChild("Shared").Config.Assets)
+
+local ActorController = {}
+
+local actors: { [BasePart]: any } = {}
+local visuals: Folder
+
+local A = CFrame.Angles
+local sin, cos, clamp = math.sin, math.cos, math.clamp
+
+-- Nearest enemy, used for aim assist.
+function ActorController.nearest(position: Vector3, range: number): BasePart?
+	local best, bestDist = nil, range
+	for root, data in actors do
+		if data.enemy and root:GetAttribute("State") ~= "dead" and root:GetAttribute("State") ~= "kneel" then
+			local dist = (root.Position - position).Magnitude
+			if dist < bestDist then
+				best, bestDist = root, dist
+			end
+		end
+	end
+	return best
+end
+
+function ActorController.boss(): BasePart?
+	for root, data in actors do
+		if data.kind == "orin" then
+			return root
+		end
+	end
+	return nil
+end
+
+local function billboard(adornee: BasePart, height: number, text: string, color: Color3, withBar: boolean)
+	local gui = Instance.new("BillboardGui")
+	gui.Size = UDim2.fromScale(5, 1.3)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+	gui.Adornee = adornee
+	gui.MaxDistance = 80
+	gui.AlwaysOnTop = true
+	local label = Instance.new("TextLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, if withBar then 0.65 else 1)
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.TextColor3 = color
+	label.TextStrokeTransparency = 0.3
+	label.Text = text
+	label.Parent = gui
+	local fill = nil
+	if withBar then
+		local back = Instance.new("Frame")
+		back.Position = UDim2.fromScale(0.1, 0.72)
+		back.Size = UDim2.fromScale(0.8, 0.22)
+		back.BackgroundColor3 = Color3.fromRGB(30, 20, 30)
+		back.BorderSizePixel = 0
+		back.Parent = gui
+		fill = Instance.new("Frame")
+		fill.Size = UDim2.fromScale(1, 1)
+		fill.BackgroundColor3 = Color3.fromRGB(230, 70, 70)
+		fill.BorderSizePixel = 0
+		fill.Parent = back
+	end
+	gui.Parent = visuals
+	return gui, fill
+end
+
+local function playAt(root: BasePart, id: string, speed: number, volume: number)
+	local sound = Instance.new("Sound")
+	sound.SoundId = id
+	sound.PlaybackSpeed = speed
+	sound.Volume = volume
+	sound.RollOffMaxDistance = 90
+	sound.Parent = root
+	sound:Play()
+	game:GetService("Debris"):AddItem(sound, 3)
+end
+
+local function add(root: Instance)
+	if not root:IsA("BasePart") then
+		return
+	end
+	local kind = root:GetAttribute("Kind")
+	if not kind then
+		return
+	end
+	local style = root:GetAttribute("Style")
+	local rig = Rigs.build(kind, style, visuals)
+	local data: any = {
+		kind = kind, style = style, rig = rig, smooth = root.CFrame, seed = math.random() * 10,
+		enemy = kind == "husk" or kind == "blot" or kind == "orin", telegraphs = {}, hitAt = root:GetAttribute("HitAt"),
+		lastState = "", gait = 0,
+	}
+	actors[root] = data
+
+	local name = root:GetAttribute("DisplayName")
+	if kind == "npc" then
+		data.billboard = billboard(root, if style == "fox" then 2.4 else 6.2, name, Color3.fromRGB(255, 226, 160), false)
+	elseif kind == "husk" or kind == "blot" then
+		data.billboard, data.fill = billboard(root, 7, name, Color3.fromRGB(255, 190, 190), true)
+	end
+end
+
+local function clearTelegraph(data)
+	for _, part in data.telegraphs do
+		part:Destroy()
+	end
+	table.clear(data.telegraphs)
+end
+
+local function remove(root: Instance)
+	local data = actors[root :: BasePart]
+	if not data then
+		return
+	end
+	actors[root :: BasePart] = nil
+	clearTelegraph(data)
+	data.rig.model:Destroy()
+	if data.billboard then
+		data.billboard:Destroy()
+	end
+end
+
+local function slab(data, index: number, size: Vector3, cf: CFrame, alpha: number, shape: Enum.PartType?)
+	local part = data.telegraphs[index]
+	if not part then
+		part = Instance.new("Part")
+		if shape then
+			part.Shape = shape
+		end
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Material = Enum.Material.Neon
+		part.Color = Color3.fromRGB(255, 52, 40)
+		part.Parent = visuals
+		data.telegraphs[index] = part
+	end
+	part.Size = size
+	part.CFrame = cf
+	part.Transparency = alpha
+end
+
+-- The red mark shows the exact area the server will test, and fills as the swing charges.
+local function drawTelegraph(data, root: BasePart, progress: number)
+	local shape = root:GetAttribute("Shape")
+	if not shape or root:GetAttribute("State") ~= "windup" then
+		clearTelegraph(data)
+		return
+	end
+	local origin: Vector3 = root:GetAttribute("Origin") + Vector3.new(0, 0.22, 0)
+	local dir: Vector3 = root:GetAttribute("Dir")
+	local a: number, b: number = root:GetAttribute("ShapeA"), root:GetAttribute("ShapeB")
+	local grow = math.max(progress, 0.05)
+	if shape == "circle" then
+		local flat = A(0, 0, math.pi / 2)
+		slab(data, 1, Vector3.new(0.1, a * 2, a * 2), CFrame.new(origin) * flat, 0.8, Enum.PartType.Cylinder)
+		slab(data, 2, Vector3.new(0.14, a * 2 * grow, a * 2 * grow), CFrame.new(origin) * flat, 0.5, Enum.PartType.Cylinder)
+	elseif shape == "rect" then
+		local base = CFrame.lookAt(origin, origin + dir)
+		slab(data, 1, Vector3.new(a, 0.1, b), base * CFrame.new(0, 0, -b / 2), 0.8)
+		slab(data, 2, Vector3.new(a, 0.14, b * grow), base * CFrame.new(0, 0, -b * grow / 2), 0.5)
+	else
+		local base = CFrame.lookAt(origin, origin + dir)
+		local count = 12
+		local step = math.rad(b) / count
+		for i = 1, count do
+			local turn = base * A(0, -math.rad(b) / 2 + (i - 0.5) * step, 0)
+			local width = 2 * a * math.tan(step / 2) * 0.72
+			slab(data, i, Vector3.new(width, 0.1, a * 0.75), turn * CFrame.new(0, 0, -a * 0.625), 0.75)
+			slab(data, count + i, Vector3.new(width * 0.7, 0.14, a * 0.75 * grow), turn * CFrame.new(0, 0, -a * 0.25 - a * 0.375 * grow), 0.55)
+		end
+	end
+end
+
+local function poseFor(data, state: string, pose: string?, t: number, progress: number, since: number)
+	local angles: { [string]: CFrame } = {}
+	local offset = CFrame.identity
+	local moving = state == "move"
+	local swing = sin(t * 9)
+	local breathe = sin(t * 2 + data.seed) * 0.03
+	local kind = data.kind
+
+	if kind == "flicker" or data.style == "fox" then
+		offset = CFrame.new(0, (if data.kind == "npc" then 0.8 else 0) + sin(t * 3 + data.seed) * 0.18, 0)
+		angles.tail = A(0.5 + sin(t * 4) * 0.12, sin(t * 6) * 0.45, 0)
+		angles.tail2 = A(0.35, sin(t * 6 - 1) * 0.5, 0)
+		angles.head = A(sin(t * 1.7) * 0.1, sin(t * 0.9) * 0.3, 0)
+	elseif kind == "npc" then
+		angles.torso = A(breathe, 0, 0)
+		angles.head = A(0, sin(t * 0.6 + data.seed) * 0.35, 0)
+		angles.armL = A(0.05 + breathe, 0, -0.08)
+		angles.armR = A(0.05 - breathe, 0, 0.08)
+	elseif kind == "blot" then
+		local puff = if state == "windup" then progress else 0
+		offset = CFrame.new(0, sin(t * 2.4 + data.seed) * 0.45 + puff * 0.8, 0)
+		angles.body = A(if moving then -0.25 else 0, 0, sin(t * 1.5) * 0.1) * CFrame.new(sin(t * 40) * puff * 0.15, 0, 0)
+		for i = 1, 4 do
+			angles["scrap" .. i] = A(0, t * (1.4 + puff * 6) + i * math.pi / 2, sin(t * 2 + i) * 0.3)
+		end
+		if state == "staggered" then
+			offset = CFrame.new(0, -1.4, 0) * A(0, 0, sin(t * 14) * 0.2)
+		end
+	else
+		local heavy = kind == "orin"
+		local rest = if heavy then 0 else -0.25
+		local rate = if heavy then 0.6 else 1
+		local gait = sin(t * 9 * rate)
+		angles.torso = A(rest + breathe, 0, 0)
+		angles.armL = A(0.15 + breathe * 2, 0, -0.12)
+		angles.armR = A(if heavy then 0.45 else 0.15 - breathe * 2, 0, 0.12)
+		if moving then
+			angles.legL = A(gait * 0.6, 0, 0)
+			angles.legR = A(-gait * 0.6, 0, 0)
+			angles.armL = A(-gait * 0.5, 0, -0.12)
+			angles.armR = A(if heavy then 0.45 + gait * 0.15 else gait * 0.5, 0, 0.12)
+			offset = CFrame.new(0, math.abs(swing) * 0.2, 0)
+		end
+		if state == "windup" then
+			local e = clamp(progress * 1.4, 0, 1)
+			local shake = sin(t * 45) * 0.04 * progress
+			if pose == "sweep" then
+				angles.torso = A(rest, -1.0 * e + shake, 0)
+				angles.armR = A(1.4 * e, -1.1 * e, 0.3 * e)
+				angles.armL = A(0.8 * e, -0.4 * e, -0.3 * e)
+			elseif pose == "ring" then
+				offset = CFrame.new(0, -1.2 * e, 0)
+				angles.torso = A(-0.3 * e + shake, 0, 0)
+				angles.armR = A(2.6 * e, 0, 0.5 * e)
+				angles.armL = A(2.6 * e, 0, -0.5 * e)
+				angles.legL = A(0.5 * e, 0, -0.2 * e)
+				angles.legR = A(-0.5 * e, 0, 0.2 * e)
+			elseif pose == "cast" then
+				angles.armR = A(2 * e, 0, 0.6 * e)
+				angles.armL = A(2 * e, 0, -0.6 * e)
+			else
+				angles.torso = A(0.35 * e + shake, 0, 0)
+				angles.armR = A(2.95 * e, 0, 0.1)
+				angles.armL = A(2.95 * e, 0, -0.1)
+				angles.head = A(0.3 * e, 0, 0)
+			end
+		elseif state == "recover" then
+			local e = clamp(1 - (since - 0.35) * 1.6, 0, 1) -- hold the follow-through, then rise
+			if pose == "sweep" then
+				angles.torso = A(rest, 1.1 * e, 0)
+				angles.armR = A(1.45 * e, 1.0 * e, 0)
+			else
+				angles.torso = A(rest - 0.65 * e, 0, 0)
+				angles.armR = A(0.75 * e, 0, 0.1)
+				angles.armL = A(0.75 * e, 0, -0.1)
+				offset = CFrame.new(0, -0.7 * e, 0)
+			end
+		elseif state == "staggered" or state == "kneel" then
+			local drop = if heavy then 1.9 else 0.8
+			offset = CFrame.new(0, -drop, 0)
+			angles.torso = A(-0.5 + sin(t * 3) * 0.05, 0, if state == "staggered" then sin(t * 6) * 0.08 else 0)
+			angles.head = A(-0.45, 0, 0)
+			angles.legL = A(1.25, 0, 0)
+			angles.legR = A(-0.55, 0, 0)
+			angles.armL = A(0.5, 0, -0.2)
+			angles.armR = A(if state == "kneel" then 0.05 else 0.3, 0, 0.35)
+		elseif state == "dead" then
+			local e = clamp(since / 0.6, 0, 1)
+			offset = CFrame.new(0, -e * 1.2, e * 2) * A(e * 1.4, 0, 0)
+		end
+	end
+	return offset, angles
+end
+
+function ActorController.start()
+	visuals = Instance.new("Folder")
+	visuals.Name = "ActorVisuals"
+	visuals.Parent = Workspace
+
+	local folder = Workspace:WaitForChild("LanternOath"):WaitForChild("Actors")
+	folder.ChildAdded:Connect(function(child)
+		task.defer(add, child)
+	end)
+	folder.ChildRemoved:Connect(remove)
+	for _, child in folder:GetChildren() do
+		add(child)
+	end
+
+	RunService.RenderStepped:Connect(function(dt)
+		local server = Workspace:GetServerTimeNow()
+		local t = os.clock()
+		for root, data in actors do
+			local state = root:GetAttribute("State") or "idle"
+			local since = server - (root:GetAttribute("StateStart") or server)
+			local duration = root:GetAttribute("StateDur") or 0
+			local progress = if duration > 0 then clamp(since / duration, 0, 1) else 0
+
+			local target = root.CFrame
+			data.smooth = if (data.smooth.Position - target.Position).Magnitude > 20 then target else data.smooth:Lerp(target, clamp(dt * 14, 0, 1))
+			local offset, angles = poseFor(data, state, root:GetAttribute("Pose"), t, progress, since)
+			Rigs.pose(data.rig, data.smooth * offset, angles)
+
+			if state ~= data.lastState then
+				data.lastState = state
+				if state == "windup" then
+					playAt(root, Assets.Growl, if data.kind == "orin" then 0.7 else 1.5, if data.kind == "orin" then 1 else 0.35)
+				elseif state == "staggered" then
+					playAt(root, Assets.Bell, 0.8, 0.8)
+				elseif state == "recover" and data.kind == "orin" then
+					playAt(root, Assets.Rumble, 1.6, 0.6)
+				end
+			end
+
+			if data.enemy then
+				drawTelegraph(data, root, progress)
+				local hit = root:GetAttribute("HitAt")
+				local flashing = hit ~= nil and server - hit < 0.1
+				for _, part in data.rig.parts do
+					local base = data.rig.alphas[part]
+					part.Color = if flashing then Color3.new(1, 1, 1) else data.rig.colors[part]
+					part.Transparency = if state == "dead" then base + (1 - base) * clamp(since / 0.6, 0, 1) else base
+				end
+				if data.fill then
+					local health = root:GetAttribute("Health") or 0
+					data.fill.Size = UDim2.fromScale(clamp(health / (root:GetAttribute("MaxHealth") or 1), 0, 1), 1)
+				end
+			end
+		end
+	end)
+end
+
+return ActorController

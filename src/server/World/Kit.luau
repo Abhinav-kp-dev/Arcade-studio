@@ -1,0 +1,82 @@
+-- Small helpers for building low-poly models from parts.
+local Kit = {}
+
+local function apply(part: BasePart, parent: Instance, p: { [string]: any })
+	part.Name = p.name or part.ClassName
+	part.Size = p.size
+	part.CFrame = p.cf or CFrame.new(p.pos)
+	part.Color = p.color or Color3.fromRGB(128, 128, 128)
+	part.Material = p.mat or Enum.Material.SmoothPlastic
+	part.Transparency = p.alpha or 0
+	part.Anchored = true
+	part.CanCollide = p.collide ~= false
+	part.CastShadow = p.shadow ~= false
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+end
+
+function Kit.part(parent: Instance, p: { [string]: any }): Part
+	local part = Instance.new("Part")
+	if p.shape then
+		part.Shape = p.shape
+	end
+	apply(part, parent, p)
+	return part
+end
+
+function Kit.wedge(parent: Instance, p: { [string]: any }): WedgePart
+	local part = Instance.new("WedgePart")
+	apply(part, parent, p)
+	return part
+end
+
+-- Upright cylinder: height along Y.
+function Kit.pillar(parent: Instance, pos: Vector3, height: number, diameter: number, color: Color3, mat: Enum.Material?): Part
+	return Kit.part(parent, {
+		shape = Enum.PartType.Cylinder,
+		size = Vector3.new(height, diameter, diameter),
+		cf = CFrame.new(pos) * CFrame.Angles(0, 0, math.rad(90)),
+		color = color,
+		mat = mat,
+	})
+end
+
+function Kit.light(parent: Instance, color: Color3, range: number, brightness: number?): PointLight
+	local light = Instance.new("PointLight")
+	light.Color = color
+	light.Range = range
+	light.Brightness = brightness or 2
+	light.Parent = parent
+	return light
+end
+
+function Kit.sign(part: BasePart, text: string, face: Enum.NormalId)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = face
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	gui.LightInfluence = 0.5
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Font = Enum.Font.Antique
+	label.TextScaled = true
+	label.TextColor3 = Color3.fromRGB(255, 230, 180)
+	label.Text = text
+	label.Parent = gui
+	gui.Parent = part
+end
+
+function Kit.prompt(part: Instance, action: string, object: string, hold: number?): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = action
+	prompt.ObjectText = object
+	prompt.HoldDuration = hold or 0.25
+	prompt.MaxActivationDistance = 11
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = part
+	return prompt
+end
+
+return Kit

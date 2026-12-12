@@ -1,0 +1,338 @@
+-- Enemies, boss and NPCs. The server only moves an invisible root and publishes state as
+-- attributes; each client draws the model, animation and attack telegraphs from those.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Balance = require(Shared.Config.Balance)
+local Remotes = require(Shared.Remotes)
+local World = require(script.Parent.WorldService)
+
+local Actors = {}
+
+local active: { [any]: true } = {}
+local invulnUntil: { [Player]: number } = {}
+
+local function now(): number
+	return Workspace:GetServerTimeNow()
+end
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+function Actors.setInvulnerable(player: Player, seconds: number)
+	invulnUntil[player] = math.max(invulnUntil[player] or 0, os.clock() + seconds)
+end
+
+function Actors.hurt(player: Player, amount: number)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not humanoid or humanoid.Health <= 0 then
+		return
+	end
+	if (invulnUntil[player] or 0) > os.clock() then
+		Remotes.get("Fx"):FireClient(player, { kind = "dodged" })
+		return
+	end
+	humanoid:TakeDamage(amount)
+	Remotes.get("Fx"):FireClient(player, { kind = "hurt" })
+end
+
+local function makeRoot(kind: string, position: Vector3): Part
+	local root = Instance.new("Part")
+	root.Name = kind
+	root.Size = Vector3.one
+	root.Transparency = 1
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanQuery = false
+	root.CFrame = CFrame.new(position)
+	root:SetAttribute("Kind", kind)
+	root:SetAttribute("State", "idle")
+	root:SetAttribute("StateStart", now())
+	root:SetAttribute("StateDur", 0)
+	return root
+end
+
+local function setState(actor, state: string, duration: number?)
+	actor.state = state
+	actor.stateEnd = now() + (duration or 0)
+	actor.root:SetAttribute("State", state)
+	actor.root:SetAttribute("StateStart", now())
+	actor.root:SetAttribute("StateDur", duration or 0)
+end
+Actors.setState = setState
+
+function Actors.npc(name: string, position: Vector3, look: Vector3, style: string): Part
+	local root = makeRoot("npc", position)
+	root.CFrame = CFrame.lookAt(position, position + flat(look))
+	root:SetAttribute("DisplayName", name)
+	root:SetAttribute("Style", style)
+	root.Parent = World.Actors
+	return root
+end
+
+-- kind: "husk" | "blot" | "orin". `targets` returns the players this actor may fight.
+function Actors.spawn(kind: string, position: Vector3, options: { [string]: any })
+	local cfg = Balance.Enemies[kind]
+	local health = math.floor(cfg.Health * (options.scale or 1))
+	local root = makeRoot(kind, position)
+	root:SetAttribute("Health", health)
+	root:SetAttribute("MaxHealth", health)
+	root:SetAttribute("Stagger", 0)
+	root:SetAttribute("MaxStagger", cfg.StaggerMax)
+	root:SetAttribute("DisplayName", cfg.Name)
+	root.Parent = World.Actors
+
+	local actor = {
+		kind = kind, cfg = cfg, root = root, health = health, maxHealth = health, stagger = 0,
+		alive = true, passive = false, state = "idle", stateEnd = 0, nextAttack = now() + 1.2,
+		bounds = options.bounds, targets = options.targets, home = position,
+		phase = 1, pattern = 0, staggerCount = 0, onDeath = options.onDeath, attack = nil,
+	}
+	active[actor] = true
+	return actor
+end
+
+function Actors.remove(actor)
+	if not active[actor] then
+		return
+	end
+	active[actor] = nil
+	actor.alive = false
+	actor.root:Destroy()
+end
+
+local function livingTargets(actor)
+	local list = {}
+	for _, player in actor.targets() do
+		local character = player.Character
+		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+		local hrp = character and character:FindFirstChild("HumanoidRootPart")
+		if humanoid and hrp and humanoid.Health > 0 then
+			table.insert(list, { player = player, position = hrp.Position })
+		end
+	end
+	return list
+end
+
+-- Called by Combat after server validation.
+function Actors.damage(actor, amount: number, stagger: number)
+	if not actor.alive or actor.passive then
+		return 0
+	end
+	if actor.state == "staggered" then
+		amount *= 1.5
+	elseif actor.kind == "orin" and actor.state == "recover" then
+		amount *= 1.25
+		stagger *= 2 -- punish window after a committed swing
+	end
+	amount = math.floor(amount)
+	local floor = if actor.kind == "orin" then 1 else 0
+	actor.health = math.max(floor, actor.health - amount)
+	actor.root:SetAttribute("Health", actor.health)
+	actor.root:SetAttribute("HitAt", now())
+
+	if actor.health <= 0 then
+		actor.alive = false
+		active[actor] = nil
+		setState(actor, "dead", 0.6)
+		local root = actor.root
+		task.delay(0.7, function()
+			root:Destroy()
+		end)
+		if actor.onDeath then
+			task.spawn(actor.onDeath, actor)
+		end
+		return amount
+	end
+
+	if actor.state ~= "staggered" then
+		actor.stagger += stagger
+		if actor.stagger >= actor.cfg.StaggerMax then
+			actor.stagger = 0
+			actor.staggerCount += 1
+			actor.attack = nil
+			actor.root:SetAttribute("Shape", nil)
+			setState(actor, "staggered", actor.cfg.StaggerTime)
+		end
+		actor.root:SetAttribute("Stagger", actor.stagger)
+	end
+	return amount
+end
+
+function Actors.inRange(origin: Vector3, look: Vector3, range: number, minDot: number)
+	local found = {}
+	for actor in active do
+		local delta = flat(actor.root.Position - origin)
+		local reach = range + (if actor.kind == "orin" then 3 else 0)
+		if delta.Magnitude <= reach and math.abs(actor.root.Position.Y + 3 - origin.Y) < 10 then
+			if delta.Magnitude < 4 or delta.Unit:Dot(flat(look).Unit) >= minDot then
+				table.insert(found, actor)
+			end
+		end
+	end
+	return found
+end
+
+local function telegraph(actor, shape: string, origin: Vector3, direction: Vector3, a: number, b: number)
+	local root = actor.root
+	root:SetAttribute("Origin", origin)
+	root:SetAttribute("Dir", direction)
+	root:SetAttribute("ShapeA", a)
+	root:SetAttribute("ShapeB", b)
+	root:SetAttribute("Shape", shape)
+end
+
+local function shapeHits(attack, position: Vector3): boolean
+	local delta = flat(position - attack.origin)
+	if attack.shape == "circle" then
+		return delta.Magnitude <= attack.a + 1
+	elseif attack.shape == "arc" then
+		return delta.Magnitude <= attack.a + 1 and (delta.Magnitude < 2 or delta.Unit:Dot(attack.dir) >= math.cos(math.rad(attack.b / 2)))
+	end
+	-- rect: a = width, b = length, starting at origin along dir
+	local along = delta:Dot(attack.dir)
+	local side = (delta - attack.dir * along).Magnitude
+	return along >= -1 and along <= attack.b + 1 and side <= attack.a / 2 + 1
+end
+
+local function resolve(actor, attack)
+	for _, t in livingTargets(actor) do
+		if shapeHits(attack, t.position) and math.abs(t.position.Y - actor.root.Position.Y) < 12 then
+			Actors.hurt(t.player, attack.damage)
+		end
+	end
+end
+
+local function move(actor, goal: Vector3, speed: number, dt: number, face: Vector3)
+	local pos = actor.root.Position
+	local delta = flat(goal - pos)
+	local nextPos = pos
+	if delta.Magnitude > 0.2 then
+		nextPos = pos + delta.Unit * math.min(speed * dt, delta.Magnitude)
+	end
+	local b = actor.bounds
+	if b then
+		nextPos = Vector3.new(math.clamp(nextPos.X, b[1], b[2]), nextPos.Y, math.clamp(nextPos.Z, b[3], b[4]))
+	end
+	local look = flat(face - nextPos)
+	actor.root.CFrame = if look.Magnitude > 0.1 then CFrame.lookAt(nextPos, nextPos + look) else CFrame.new(nextPos) * actor.root.CFrame.Rotation
+end
+
+local function startAttack(actor, target)
+	local pos = actor.root.Position
+	local dir = flat(target.position - pos)
+	dir = if dir.Magnitude > 0.1 then dir.Unit else actor.root.CFrame.LookVector
+	local cfg = actor.cfg
+	local attack
+
+	if actor.kind == "husk" then
+		attack = { shape = "circle", origin = pos + dir * 3.5, dir = dir, a = cfg.Radius, b = 0, windup = cfg.Windup, recover = cfg.Recover, damage = cfg.Damage, pose = "strike" }
+	elseif actor.kind == "blot" then
+		attack = { shape = "circle", origin = Vector3.new(target.position.X, pos.Y, target.position.Z), dir = dir, a = cfg.Radius, b = 0, windup = cfg.Windup + (target.position - pos).Magnitude / cfg.ProjectileSpeed, recover = cfg.Recover, damage = cfg.Damage, pose = "cast" }
+	else
+		actor.pattern += 1
+		local cycle = if actor.phase == 1 then { "sweep", "overhead" } else { "sweep", "ring", "overhead" }
+		local name = cycle[(actor.pattern - 1) % #cycle + 1]
+		if name == "sweep" then
+			attack = { shape = "arc", origin = pos, dir = dir, a = 15, b = 180, windup = 1.15, recover = 1.3, damage = cfg.Damage, pose = "sweep" }
+		elseif name == "overhead" then
+			attack = { shape = "rect", origin = pos, dir = dir, a = 7, b = 19, windup = 1.6, recover = 2.4, damage = cfg.Damage * 1.5, pose = "overhead" }
+		else
+			attack = { shape = "circle", origin = pos, dir = dir, a = 18, b = 0, windup = 1.7, recover = 1.9, damage = cfg.Damage, pose = "ring" }
+		end
+	end
+
+	actor.attack = attack
+	actor.root.CFrame = CFrame.lookAt(pos, pos + dir)
+	telegraph(actor, attack.shape, attack.origin, attack.dir, attack.a, attack.b)
+	actor.root:SetAttribute("Pose", attack.pose)
+	setState(actor, "windup", attack.windup)
+end
+
+local function step(actor, dt: number)
+	local t = now()
+	if actor.state == "windup" then
+		if t >= actor.stateEnd then
+			local attack = actor.attack
+			resolve(actor, attack)
+			actor.root:SetAttribute("Shape", nil)
+			actor.root:SetAttribute("StrikeAt", t)
+			setState(actor, "recover", attack.recover)
+		end
+		return
+	elseif actor.state == "recover" or actor.state == "staggered" then
+		if t >= actor.stateEnd then
+			actor.nextAttack = t + 0.4
+			setState(actor, "idle")
+		end
+		return
+	end
+
+	if actor.passive then
+		return
+	end
+
+	local best, bestDist = nil, actor.cfg.Aggro
+	for _, target in livingTargets(actor) do
+		local dist = flat(target.position - actor.root.Position).Magnitude
+		if dist < bestDist then
+			best, bestDist = target, dist
+		end
+	end
+
+	if not best then
+		if flat(actor.home - actor.root.Position).Magnitude > 1 then
+			move(actor, actor.home, actor.cfg.Speed, dt, actor.home)
+			if actor.state ~= "move" then
+				setState(actor, "move")
+			end
+		elseif actor.state ~= "idle" then
+			setState(actor, "idle")
+		end
+		return
+	end
+
+	local pos = actor.root.Position
+	local attackRange, goal = 0, best.position
+	if actor.kind == "husk" then
+		attackRange = actor.cfg.Range
+	elseif actor.kind == "blot" then
+		attackRange = actor.cfg.Range
+		if bestDist < actor.cfg.Keep then
+			goal = pos + flat(pos - best.position).Unit * 6
+		end
+	else
+		attackRange = 14
+	end
+
+	if bestDist <= attackRange and t >= actor.nextAttack then
+		startAttack(actor, best)
+		return
+	end
+
+	local wantsMove = bestDist > attackRange - 1.5 or (actor.kind == "blot" and bestDist < actor.cfg.Keep)
+	move(actor, if wantsMove then goal else pos, actor.cfg.Speed, dt, best.position)
+	local state = if wantsMove then "move" else "idle"
+	if actor.state ~= state then
+		setState(actor, state)
+	end
+end
+
+function Actors.start()
+	RunService.Heartbeat:Connect(function(dt)
+		for actor in active do
+			step(actor, dt)
+		end
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		invulnUntil[player] = nil
+	end)
+	print("[Actors] started")
+end
+
+return Actors

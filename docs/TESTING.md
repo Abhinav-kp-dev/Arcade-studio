@@ -1,40 +1,32 @@
-# Manual test: Old Bridge prototype
+# Testing Chapter 1
 
-Single-player cases were run in Studio; the two-player cases have not been. Write results at the bottom.
+## Run it
+`rojo serve`, then in Studio click **Connect** in the Rojo plugin and press Play.
 
-Setup: `rojo serve`, connect the Rojo plugin in Studio, then Test tab -> Clients and Servers -> 2 Players -> Start.
-Controls: F = attack, Q = hold light, E = ProximityPrompt. Touch: on-screen buttons.
+## Controls
+Click/F attack, Shift dodge, R Reed Step, T Ash Arc, Q Flicker, Z/X/C pings, hold E to interact.
+Phones: round buttons on the right.
 
-## Happy path (Player 1)
-1. Walk to the brown guild board, hold E. Label says to defeat the husk. Flicker (orange orb) follows you. A red husk walks toward you.
-2. Press F near the husk 4 times (15 damage each, 60 HP). Husk disappears. Label says to command Flicker.
-3. Walk to the lantern at the ravine edge (x=35), press Q. Lantern lights, bridge fades in, label says cross.
-4. Cross the bridge to the far anchor, hold E. Label says to return.
-5. Walk back to the guild board, hold E. Expect "+50 coin, +10 reputation" and leaderstats Coin = 50.
+## Results, 2026-12-12 (Claude through Studio MCP, one player)
+Automated driver: it teleported between objectives and had boosted health during fights,
+so **difficulty, pacing and walking the routes by hand are not tested**.
 
-## Failure cases
-- Both clients hold E on the board at the same time: exactly one starts the run, the other sees "Another adventurer is on this contract".
-- Press Q far from the lantern (more than 25 studs away): nothing happens.
-- Press Q before defeating the husk: nothing happens.
-- Press F far from the husk: nothing happens, husk HP unchanged.
-- Spam E on the board after step 5: no extra coin, Coin stays 50.
-- Player 1 leaves (or the Studio client closes) mid-run: Output shows no errors, the husk and Flicker disappear, the bridge hides again, Player 2 can accept the contract.
-- Player 1 dies or falls mid-run: the run continues after respawn at the guild.
-- Step into the ravine before lighting the lantern: you fall and respawn.
+| Case | Result |
+|---|---|
+| Contract 1: log collapse, husk, rescue, reveal stones, claim | Pass |
+| Contract 2: ledge route, far guards, erased sign, claim | Pass |
+| Contract 2: beacon defence route and rope bridge | Pass |
+| Contract 3: Orin stagger, hold light, bridge reveal, seal, rank D | Pass |
+| Locked contract refused | Pass |
+| Die mid-run, run continues | Pass |
+| Abandon mid-run, enemies removed, accept again | Pass |
+| Den: buy, place, menu, trophies, Nera lore | Pass |
+| Keys F, Shift, R, T, Q, Z raise no errors | Pass |
 
-The greybox is built 40 studs above the ground (`HEIGHT` in `PrototypeWorld.luau`). Art must use the same height.
-
-## Known prototype limits
-- No saving. Coin and reputation reset on rejoin.
-- One active run per server.
-- Bridge stays visible after the first completion (the "unlocked route").
-
-## Results
-| Date | Tester | Case | Result |
-|---|---|---|---|
-| 2026-12-12 | Claude (Studio MCP, 1 player) | Happy path, F and Q keys, claim spam | Pass |
-| 2026-12-12 | Claude (Studio MCP) | Q before accept / before husk dead / too far / bad socket, F far away | Pass, all ignored |
-| 2026-12-12 | Claude (Studio MCP) | Baseplate filled the ravine | Failed, fixed by raising the world |
-| 2026-12-12 | Claude (Studio MCP) | Fall in ravine, die mid-run then finish | Pass |
-| | | Two players accepting at once, leaving mid-run | NOT RUN |
-| | | Touch buttons on a phone | NOT RUN |
+## Not tested
+- [ ] Two or more players: parties, shared runs, health scaling, someone leaving mid-run
+- [ ] A real phone (touch layout, performance)
+- [ ] Saving: Studio API access is off, so progress stayed in memory.
+      Turn on Game Settings > Security > Enable Studio Access to API Services, finish a
+      contract, stop, play again, and check rank and coin return.
+- [ ] A person playing it start to finish without help (are the warnings readable, is Orin fair?)

@@ -1,17 +1,15 @@
---!strict
--- Single place that defines every RemoteEvent. Server creates them, client waits for them.
--- Add a name to NAMES AND document it in docs/REMOTES.md.
-
+-- Every RemoteEvent in one place. Server creates them, client waits. Document in docs/REMOTES.md.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local NAMES = {
-	"Attack", -- client -> server
-	"SpiritCommand", -- client -> server
-	"MissionState", -- server -> client
+	-- client -> server
+	"Attack", "Dodge", "Technique", "SpiritCommand", "Ping", "Board", "Party", "Den",
+	-- server -> client
+	"MissionState", "Fx", "Profile", "PartyState",
 }
 
-local folder: Folder
+local folder: Instance
 if RunService:IsServer() then
 	folder = Instance.new("Folder")
 	folder.Name = "Remotes"
@@ -22,7 +20,7 @@ if RunService:IsServer() then
 	end
 	folder.Parent = ReplicatedStorage
 else
-	folder = ReplicatedStorage:WaitForChild("Remotes") :: Folder
+	folder = ReplicatedStorage:WaitForChild("Remotes")
 end
 
 local Remotes = {}

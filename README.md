@@ -1,4 +1,16 @@
-# Roblox Game
+# Lantern Oath
+
+Chapter 1, *The Last Lantern*: three contracts, the Warden Orin boss, E and D ranks, the Flicker
+spirit, a den, parties and saving. All models, animation, effects and UI are built by the scripts
+from parts, so everything is in this repo. See `docs/TESTING.md` for what has been tested.
+
+| Want to change | File |
+|---|---|
+| Creature and character models, animation | `src/client/Visuals/Rigs.luau`, `src/client/Controllers/ActorController.luau` |
+| Town, areas, lighting | `src/server/Services/WorldService.luau`, `src/server/World/` |
+| Story steps and dialogue | `src/server/Contracts/` |
+| Numbers (damage, health, rewards, prices) | `src/shared/Config/` |
+| HUD | `src/client/Controllers/UIController.luau` |
 
 ## Structure
 ```
