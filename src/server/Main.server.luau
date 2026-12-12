@@ -9,7 +9,7 @@ local Services = script.Parent.Services
 local Contracts = script.Parent.Contracts
 
 -- Order matters: world and data first, Missions after the systems it wires together.
-for _, name in { "WorldService", "PlayerData", "Actors", "Combat", "Spirits", "Parties", "Den" } do
+for _, name in { "WorldService", "PlayerData", "Presence", "Actors", "Combat", "Spirits", "Parties", "Homes", "Journeys", "Wilds" } do
 	require(Services[name]).start()
 end
 require(Services.Missions).start({
@@ -18,8 +18,13 @@ require(Services.Missions).start({
 	warden = require(Contracts.Warden),
 })
 
+local World = require(Services.WorldService)
 local Actors = require(Services.Actors)
-Actors.npc("Captain Mira", Layout.Mira, Vector3.new(0, 0, 1), "mira")
-Actors.npc("Surveyor Nera", Layout.Nera, Vector3.new(-1, 0, -1), "nera")
+Actors.npc("Captain Mira", Layout.Mira, Vector3.new(0, 0, -1), "mira")
+Actors.npc("Rook", Layout.Rook, Vector3.new(-1, 0, 0), "rook")
+for _, position in World.Dummies do
+	Actors.dummy(position)
+end
+Actors.npc("Surveyor Nera", Layout.Nera, Vector3.new(0, 0, -1), "nera")
 
 print("[Lantern Oath] server started")

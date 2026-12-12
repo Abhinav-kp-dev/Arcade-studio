@@ -1,43 +1,175 @@
 -- World coordinates. Ground level is H studs up so the place's Baseplate never fills a gap.
--- Town at the centre; Rain Trail west; Marker Road north; Old Bridge east.
+-- North is -Z.
+--
+-- One connected valley: Wickrest sits at the centre, with Rainwood to the west, the Marker
+-- Highlands to the north, the Old Bridge Gorge and Far Shore to the east and Lantern Marsh to
+-- the south. Story set pieces run in private copies ("arenas") far away, so parties never
+-- change each other's ground. Arena tables are LOCAL: add Layout.arenaOrigin(kind, slot).
 local H = 40
 
 local function at(x: number, y: number, z: number): Vector3
 	return Vector3.new(x, H + y, z)
 end
 
-return {
+local Layout = {
 	H = H,
 	at = at,
-	Spawn = at(0, 0, 4),
-	Board = at(-9, 0, -14),
-	Mira = at(-3, 0, -15),
-	Rook = at(9, 0, -12),
-	Nera = at(14, 0, 12),
-	Den = at(-27, 0, 20),
+
+	-- Town. The guild hall is a walk-in building at the head of the plaza, its door facing it.
+	Spawn = at(0, 0, 14),
+	Plaza = at(0, 0, 0),
+	Guild = at(0, 0, 76),
+	GuildHall = { width = 56, depth = 40, height = 16 },
+	Board = at(-22, 0, 76),
+	Mira = at(0, 0, 90),
+	Rook = at(13, 0, 70),
+	Nera = at(19, 0, 88),
+	TrainingYard = at(-46, 0, -112),
+	TownMin = at(-200, 0, -160),
+	TownMax = at(200, 0, 160),
+
+	ValleyMin = at(-760, 0, -700),
+	ValleyMax = at(760, 0, 700),
+	-- The ravine cutting the Far Shore off from the rest of the valley.
+	Ravine = { 520, 580 },
+	-- The raised northern terrace and the ramp up to it.
+	Terrace = { height = 12, maxX = 260, south = -420, rampSouth = -372 },
+
+	-- Where each story contract begins: walk into the gate out in its region.
+	Gates = {
+		rain = { position = at(-620, 0, 0), facing = Vector3.new(1, 0, 0), label = "Rain Trail" },
+		marker = { position = at(0, 12, -600), facing = Vector3.new(0, 0, 1), label = "Marker Road" },
+		warden = { position = at(480, 0, 0), facing = Vector3.new(-1, 0, 0), label = "Old Bridge Trial" },
+	},
+
+	-- The restored bridge to the far shore, visible and walkable once a player has unlocked it.
+	-- Overlaps both banks, so there is no seam to catch a foot on.
+	FarBridge = { from = at(514, 0, -64), to = at(586, 0, -64), width = 10 },
+	FarShoreMin = at(580, 0, -150),
+	FarShoreMax = at(720, 0, 20),
+
 	Rain = {
+		Arrive = at(-36, 0, 0),
 		Checkpoint = at(-46, 0, 0),
-		FarCheckpoint = at(-112, 0, 0),
-		Husk = at(-126, 0, 5),
-		Lantern = at(-136, 0, -2),
-		Socket = at(-103, 0, 0),
-		Bounds = { -146, -103, -24, 24 },
+		FarCheckpoint = at(-114, 0, 0),
+		Husk = at(-128, 0, 6),
+		Lantern = at(-138, 0, -2),
+		Socket = at(-107, 0, 0),
+		Bounds = { -148, -108, -32, 32 },
 	},
 	Marker = {
+		Arrive = at(0, 0, -26),
 		Checkpoint = at(0, 0, -46),
-		FarCheckpoint = at(0, 0, -138),
+		FarCheckpoint = at(0, 0, -141),
 		Ledge = at(-16, 0, -76),
 		Beacon = at(14, 0, -68),
-		Sign = at(0, 0, -168),
-		NearBounds = { -26, 26, -77, -38 },
-		FarBounds = { -26, 26, -176, -133 },
+		Sign = at(0, 0, -172),
+		NearBounds = { -34, 34, -78, -24 },
+		FarBounds = { -34, 34, -182, -134 },
 	},
 	Warden = {
+		Arrive = at(28, 0, 0),
 		Checkpoint = at(47, 0, 0),
 		Orin = at(80, 0, 0),
 		Socket = at(95, 0, -12),
 		Far = at(162, 0, 0),
-		Bounds = { 57, 96, -25, 25 },
-		FarBounds = { 153, 190, -20, 20 },
+		Bounds = { 57, 96, -30, 30 },
+		FarBounds = { 150, 192, -20, 20 },
 	},
 }
+
+-- The twelve player cottages: {x, z, facing}. `facing` says which side of its road a plot is on.
+Layout.Plots = {
+	{ -146, 46, "north" }, { -104, 46, "north" }, { -62, 46, "north" },
+	{ 62, 46, "north" }, { 104, 46, "north" }, { 146, 46, "north" },
+	{ -146, -46, "south" }, { -104, -46, "south" }, { -62, -46, "south" },
+	{ 62, -46, "south" }, { 104, -46, "south" }, { 146, -46, "south" },
+}
+-- Cottage size, and how far its yard reaches in front of and behind the plot centre.
+Layout.Cottage = { width = 22, depth = 18, yardFront = 20, yardSide = 13 }
+
+-- "north" plots sit north of their road with the door on -Z; "south" plots face +Z.
+function Layout.plotCFrame(plot: { any }): CFrame
+	return CFrame.new(plot[1], H, plot[2]) * CFrame.Angles(0, if plot[3] == "south" then math.pi else 0, 0)
+end
+
+-- Each region's great lantern. Relight one and you can travel to it from anywhere.
+Layout.LanternOrder = { "rain", "marker", "warden", "marsh" }
+Layout.Lanterns = {
+	rain = { position = at(-470, 0, -36), name = "Rainwood lantern", region = "Rainwood" },
+	marker = { position = at(-34, 12, -500), name = "Highland lantern", region = "Marker Highlands" },
+	warden = { position = at(390, 0, 38), name = "Gorge lantern", region = "Old Bridge Gorge" },
+	marsh = { position = at(-56, 0, 400), name = "Marsh lantern", region = "Lantern Marsh" },
+}
+
+-- Where a new recruit's lost spirit may be hiding, out in Rainwood.
+Layout.LostSpirits = {
+	at(-300, 0, -70), at(-350, 0, 70), at(-390, 0, -24), at(-310, 0, 34),
+	at(-420, 0, 96), at(-410, 0, -106), at(-366, 0, 128), at(-290, 0, -120),
+}
+
+-- Roaming enemies: {x, z, height, kinds}. They appear only while someone is near.
+Layout.Camps = {
+	{ -330, -30, 0, { "husk" } }, { -390, 56, 0, { "husk", "husk" } }, { -500, 46, 0, { "husk" } },
+	{ -550, -84, 0, { "husk", "husk" } }, { -470, 160, 0, { "blot", "husk" } }, { -640, 130, 0, { "blot", "blot" } },
+	{ -84, -250, 0, { "husk" } }, { 96, -310, 0, { "husk", "husk" } }, { -130, -520, 12, { "blot" } },
+	{ 130, -480, 12, { "husk", "blot" } }, { 70, -640, 12, { "blot", "blot" } },
+	{ 250, 80, 0, { "husk" } }, { 310, -130, 0, { "husk", "husk" } }, { 430, 150, 0, { "blot", "husk" } }, { 390, -230, 0, { "blot" } },
+	{ 90, 260, 0, { "blot" } }, { -130, 300, 0, { "husk" } }, { 150, 470, 0, { "blot", "husk" } }, { -70, 580, 0, { "blot", "blot" } },
+}
+
+-- Things to gather: {x, z, height, kind}. "herb" is a moonleaf, "letter" a lost letter.
+Layout.Gather = {
+	{ -270, 40, 0, "herb" }, { -360, -90, 0, "letter" }, { -440, 20, 0, "herb" }, { -520, 110, 0, "herb" },
+	{ -600, -130, 0, "letter" }, { -690, 60, 0, "herb" }, { -240, -200, 0, "herb" },
+	{ -60, -200, 0, "herb" }, { 150, -250, 0, "letter" }, { -180, -470, 12, "herb" }, { 190, -560, 12, "letter" }, { -90, -660, 12, "herb" },
+	{ 236, -60, 0, "letter" }, { 300, 180, 0, "herb" }, { 440, -120, 0, "herb" }, { 490, 260, 0, "letter" },
+	{ 40, 210, 0, "herb" }, { -200, 240, 0, "herb" }, { 180, 360, 0, "letter" }, { -120, 440, 0, "herb" }, { 60, 540, 0, "herb" },
+	{ -220, 600, 0, "letter" }, { 660, -110, 0, "letter" }, { 700, -30, 0, "herb" },
+}
+
+-- The name of the part of the valley a position is in.
+function Layout.regionAt(position: Vector3): string
+	local x, z = position.X, position.Z
+	if math.abs(x) > 900 or math.abs(z) > 900 then
+		return "" -- inside a set piece
+	elseif x >= Layout.Ravine[2] then
+		return "Far Shore"
+	elseif math.abs(x) <= Layout.TownMax.X + 10 and math.abs(z) <= Layout.TownMax.Z + 10 then
+		return "Wickrest"
+	elseif x < -200 and math.abs(z) < 270 then
+		return "Rainwood"
+	elseif x > 200 and math.abs(z) < 300 then
+		return "Old Bridge Gorge"
+	elseif z < -160 then
+		return "Marker Highlands"
+	elseif z > 160 then
+		return "Lantern Marsh"
+	end
+	return "Wickrest"
+end
+
+Layout.ArenaKinds = { "rain", "marker", "warden" }
+Layout.ArenaSlots = 12 -- one per player is enough even if everyone plays alone
+
+function Layout.arenaOrigin(kind: string, slot: number): Vector3
+	local row = table.find(Layout.ArenaKinds, kind) or 1
+	return Vector3.new((slot - 6.5) * 640, 0, 2400 + (row - 1) * 640)
+end
+
+-- Copies a layout table, moved by an arena origin. Bounds are {minX, maxX, minZ, maxZ}.
+function Layout.shift(source: { [string]: any }, origin: Vector3): any
+	local copy = {}
+	for key, value in source do
+		if typeof(value) == "Vector3" then
+			copy[key] = value + origin
+		elseif type(value) == "table" then
+			copy[key] = { value[1] + origin.X, value[2] + origin.X, value[3] + origin.Z, value[4] + origin.Z }
+		else
+			copy[key] = value
+		end
+	end
+	return copy
+end
+
+return Layout

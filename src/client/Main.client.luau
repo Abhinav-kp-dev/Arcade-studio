@@ -6,11 +6,14 @@ require(Shared.Remotes)
 
 local Controllers = script.Parent:WaitForChild("Controllers")
 
-for _, name in { "UIController", "EffectsController", "DenController" } do
+for _, name in { "UIController", "EffectsController" } do
 	require(Controllers:WaitForChild(name)).start()
 end
-for _, name in { "InputController", "ActorController" } do
+for _, name in { "InputController", "ActorController", "WorldController", "SpiritController" } do
 	task.spawn(require(Controllers:WaitForChild(name)).start)
 end
+
+-- The first profile may have arrived before every listener existed, so ask for it once more.
+require(Shared.Remotes).get("Ready"):FireServer()
 
 print("[Lantern Oath] client started")

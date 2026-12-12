@@ -1,5 +1,7 @@
--- Original low-poly creature and character models built from parts, posed by joint angles.
+-- Creature and character rigs posed by joint angles. Generated mesh models are used when the
+-- server's ArtKit has them; the part-built versions below are the fallback.
 -- Rig space: feet at y = 0, facing -Z.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Rigs = {}
@@ -139,7 +141,7 @@ specs.orin = function()
 	return spec
 end
 
-specs.flicker = function()
+specs.fox = function()
 	local fur, cream, tip = C(240, 132, 52), C(255, 236, 204), C(255, 214, 120)
 	return {
 		J("body", nil, V(0, 0, 0), {
@@ -189,17 +191,231 @@ local styles = {
 	end,
 }
 
+specs.dummy = function()
+	local wood, straw, leather = C(104, 72, 48), C(206, 176, 110), C(120, 78, 50)
+	return {
+		J("body", nil, V(0, 0, 0), {
+			P(V(0.6, 3, 0.6), V(0, 1.5, 0), wood, WOOD),
+			P(V(1.9, 2, 1.2), V(0, 3.6, 0), leather, FABRIC),
+			P(V(3.6, 0.5, 0.5), V(0, 4, 0), wood, WOOD),
+			P(V(1.2, 1.2, 1.2), V(0, 5.3, 0), straw, FABRIC, { shape = BALL }),
+			P(V(1, 1, 0.1), V(0, 3.7, -0.66), C(186, 60, 56), FABRIC),
+		}),
+	}
+end
+
+specs.owl = function()
+	local feather, belly, dark, gold = C(122, 158, 200), C(236, 228, 208), C(74, 98, 140), C(255, 206, 90)
+	local smooth = Enum.Material.SmoothPlastic
+	return {
+		J("body", nil, V(0, 0, 0), {
+			P(V(1.1, 1.25, 1), V(0, 0, 0), feather, smooth, { shape = BALL }),
+			P(V(0.8, 0.9, 0.3), V(0, -0.1, -0.38), belly, smooth),
+			P(V(0.18, 0.25, 0.18), V(-0.22, -0.66, -0.1), gold, smooth),
+			P(V(0.18, 0.25, 0.18), V(0.22, -0.66, -0.1), gold, smooth),
+			P(V(0.5, 0.14, 0.5), V(0, -0.45, 0.55), dark, smooth),
+		}),
+		J("head", "body", V(0, 0.62, 0), {
+			P(V(1.05, 1.05, 1.05), V(0, 0.24, 0), feather, smooth, { shape = BALL }),
+			P(V(0.34, 0.34, 0.14), V(-0.22, 0.3, -0.46), gold, NEON, { shape = BALL, light = true }),
+			P(V(0.34, 0.34, 0.14), V(0.22, 0.3, -0.46), gold, NEON, { shape = BALL }),
+			P(V(0.14, 0.16, 0.08), V(-0.22, 0.3, -0.56), C(30, 24, 40), smooth),
+			P(V(0.14, 0.16, 0.08), V(0.22, 0.3, -0.56), C(30, 24, 40), smooth),
+			P(V(0.16, 0.2, 0.22), V(0, 0.08, -0.55), C(214, 150, 70), smooth),
+			P(V(0.18, 0.4, 0.14), CFrame.new(-0.34, 0.76, 0) * CFrame.Angles(0, 0, 0.45), dark, smooth),
+			P(V(0.18, 0.4, 0.14), CFrame.new(0.34, 0.76, 0) * CFrame.Angles(0, 0, -0.45), dark, smooth),
+		}),
+		J("wingL", "body", V(-0.5, 0.2, 0), { P(V(1.1, 0.14, 0.7), V(-0.5, 0, 0.05), dark, smooth) }),
+		J("wingR", "body", V(0.5, 0.2, 0), { P(V(1.1, 0.14, 0.7), V(0.5, 0, 0.05), dark, smooth) }),
+	}
+end
+
+specs.hare = function()
+	local fur, cream, pink = C(214, 190, 150), C(248, 240, 224), C(240, 160, 170)
+	local smooth = Enum.Material.SmoothPlastic
+	return {
+		J("body", nil, V(0, 0, 0), {
+			P(V(0.95, 0.95, 1.3), V(0, 0, 0.1), fur, smooth),
+			P(V(0.75, 0.45, 1), V(0, -0.3, -0.05), cream, smooth),
+			P(V(0.26, 0.45, 0.3), V(-0.26, -0.55, -0.35), fur, smooth),
+			P(V(0.26, 0.45, 0.3), V(0.26, -0.55, -0.35), fur, smooth),
+			P(V(0.36, 0.3, 0.8), V(-0.4, -0.6, 0.45), cream, smooth),
+			P(V(0.36, 0.3, 0.8), V(0.4, -0.6, 0.45), cream, smooth),
+		}),
+		J("head", "body", V(0, 0.5, -0.55), {
+			P(V(0.85, 0.8, 0.8), V(0, 0.2, -0.1), fur, smooth),
+			P(V(0.45, 0.3, 0.3), V(0, 0.05, -0.55), cream, smooth),
+			P(V(0.12, 0.1, 0.08), V(0, 0.16, -0.72), pink, smooth),
+			P(V(0.13, 0.18, 0.06), V(-0.22, 0.32, -0.51), C(120, 220, 255), NEON),
+			P(V(0.13, 0.18, 0.06), V(0.22, 0.32, -0.51), C(120, 220, 255), NEON),
+		}),
+		J("ears", "head", V(0, 0.55, 0), {
+			P(V(0.22, 1.1, 0.14), CFrame.new(-0.2, 0.5, 0) * CFrame.Angles(0, 0, 0.14), fur, smooth),
+			P(V(0.1, 0.8, 0.05), CFrame.new(-0.2, 0.5, -0.09) * CFrame.Angles(0, 0, 0.14), pink, smooth),
+			P(V(0.22, 1.1, 0.14), CFrame.new(0.2, 0.5, 0) * CFrame.Angles(0, 0, -0.14), fur, smooth),
+			P(V(0.1, 0.8, 0.05), CFrame.new(0.2, 0.5, -0.09) * CFrame.Angles(0, 0, -0.14), pink, smooth),
+		}),
+		J("tail", "body", V(0, 0.15, 0.8), { P(V(0.55, 0.55, 0.55), V(0, 0, 0.12), cream, NEON, { shape = BALL, light = true }) }),
+	}
+end
+
+-- Which generated model stands for each creature or character.
+local MESHES = { husk = "husk", orin = "orin", mira = "captain", nera = "surveyor", rook = "rival", fox = "fox", owl = "owl", hare = "hare", dummy = "dummy" }
+local SEGMENTS = { ["left wing"] = "wing", ["right wing"] = "wing", ["left arm"] = "arm", ["right arm"] = "arm", ["left leg"] = "leg", ["right leg"] = "leg" }
+
+local function newRig(kind: string)
+	local model = Instance.new("Model")
+	model.Name = kind
+	return { model = model, joints = {}, parts = {}, colors = {}, alphas = {}, mesh = false }
+end
+
+-- Builds a jointed rig from a template whose parts are named after body segments.
+local function fromTemplate(kind: string, key: string, parent: Instance)
+	local name = MESHES[key]
+	local kit = name and ReplicatedStorage:FindFirstChild("ArtKit")
+	local template = kit and kit:FindFirstChild(name)
+	if not template then
+		return nil
+	end
+
+	local turn = CFrame.Angles(0, math.rad(template:GetAttribute("Yaw") or 0), 0)
+	local pieces = {}
+	for _, part in template:GetChildren() do
+		local cf = turn * part.CFrame
+		-- `size` is measured along the rig's own axes, `own` along the part's.
+		local world = cf.Rotation * part.Size
+		table.insert(pieces, { source = part, name = part.Name, cf = cf, own = part.Size, size = V(math.abs(world.X), math.abs(world.Y), math.abs(world.Z)) })
+	end
+	local scale = template:GetAttribute("Fit") or 1
+
+	local rig = newRig(kind)
+	rig.mesh = true
+	local joints: { [string]: any } = {}
+	local function joint(name: string, parentName: string?, world: Vector3)
+		local parentJoint = parentName and joints[parentName]
+		local entry = { name = name, parent = parentName, pivot = world - (parentJoint and parentJoint.world or V(0, 0, 0)), world = world, built = {} }
+		joints[name] = entry
+		table.insert(rig.joints, entry)
+		return entry
+	end
+	local function attach(entry, piece)
+		local part = piece.source:Clone()
+		part.Size = piece.own * scale
+		part.Parent = rig.model
+		local world = CFrame.new(piece.cf.Position * scale) * piece.cf.Rotation
+		table.insert(entry.built, { part = part, offset = CFrame.new(-entry.world) * world })
+		table.insert(rig.parts, part)
+		rig.colors[part] = part.Color
+		rig.alphas[part] = part.Transparency
+		return part
+	end
+
+	-- Sort pieces into segments; for limbs the side is decided by where they sit.
+	local found: { [string]: any } = {}
+	for _, piece in pieces do
+		local name = string.lower(piece.name)
+		local limb = SEGMENTS[name]
+		if limb then
+			found[limb .. (if piece.cf.Position.X < 0 then "L" else "R")] = piece
+		else
+			found[name] = piece
+		end
+	end
+	local function y(piece, edge: number): number
+		return (piece.cf.Position.Y + piece.size.Y * edge) * scale
+	end
+
+	if found.torso and (found.legL or found.legR) then
+		local leg = found.legL or found.legR
+		local hipHeight = y(leg, 0.45)
+		joint("hips", nil, V(0, hipHeight, 0))
+		local torso = joint("torso", "hips", V(0, hipHeight + 0.05, 0))
+		attach(torso, found.torso)
+		if found.head then
+			local head = joint("head", "torso", V(found.head.cf.Position.X * scale, y(found.head, -0.4), found.head.cf.Position.Z * scale))
+			attach(head, found.head)
+		end
+		for _, side in { "L", "R" } do
+			local sign = if side == "L" then -1 else 1
+			local arm = found["arm" .. side]
+			if arm then
+				local entry = joint("arm" .. side, "torso", V((arm.cf.Position.X - sign * arm.size.X * 0.25) * scale, y(arm, 0.38), arm.cf.Position.Z * scale))
+				attach(entry, arm)
+			end
+			local limb = found["leg" .. side]
+			if limb then
+				local entry = joint("leg" .. side, "hips", V(limb.cf.Position.X * scale, hipHeight, limb.cf.Position.Z * scale))
+				attach(entry, limb)
+			end
+		end
+		local sword = kind == "orin" and kit:FindFirstChild("greatsword")
+		if sword and joints.armR and found.armR then
+			local hand = V(found.armR.cf.Position.X * scale + 0.3, y(found.armR, -0.38), found.armR.cf.Position.Z * scale)
+			for _, source in sword:GetChildren() do
+				local part = source:Clone()
+				local factor = 10.5 / source.Size.Y
+				part.Size = source.Size * factor
+				part.Parent = rig.model
+				-- Held at the grip, blade forward.
+				local world = CFrame.new(hand) * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, part.Size.Y * 0.38, 0)
+				table.insert(joints.armR.built, { part = part, offset = CFrame.new(-joints.armR.world) * world })
+				table.insert(rig.parts, part)
+				rig.colors[part] = part.Color
+				rig.alphas[part] = 0
+			end
+		end
+	elseif found.body and found.head then
+		-- Four-legged spirit: origin at its middle, like the part-built one.
+		local middle = V(0, found.body.cf.Position.Y * scale, 0)
+		local body = joint("body", nil, V(0, 0, 0))
+		body.world = middle
+		attach(body, found.body)
+		local head = joint("head", "body", found.head.cf.Position * scale + V(0, -found.head.size.Y * 0.25 * scale, found.head.size.Z * 0.3 * scale))
+		head.pivot = head.world - middle
+		attach(head, found.head)
+		if found.tail then
+			local tail = joint("tail", "body", found.tail.cf.Position * scale + V(0, -found.tail.size.Y * 0.25 * scale, -found.tail.size.Z * 0.35 * scale))
+			tail.pivot = tail.world - middle
+			attach(tail, found.tail)
+		end
+		-- Wings hinge at their inner edge.
+		for _, side in { "L", "R" } do
+			local wing = found["wing" .. side]
+			if wing then
+				local sign = if side == "L" then -1 else 1
+				local world = V((wing.cf.Position.X - sign * wing.size.X * 0.4) * scale, wing.cf.Position.Y * scale, wing.cf.Position.Z * scale)
+				local entry = joint("wing" .. side, "body", world)
+				entry.pivot = world - middle
+				attach(entry, wing)
+			end
+		end
+	else
+		local body = joint(if kind == "dummy" then "body" else "torso", nil, V(0, 0, 0))
+		for _, piece in pieces do
+			attach(body, piece)
+		end
+	end
+	rig.model.Parent = parent
+	return rig
+end
+
 -- Creates the parts and returns a rig that can be posed every frame.
 function Rigs.build(kind: string, style: string?, parent: Instance)
+	local named = kind == "npc" or kind == "spirit"
+	local key = if named then style or "mira" else kind
+	local meshRig = fromTemplate(kind, key, parent)
+	if meshRig then
+		return meshRig
+	end
 	local spec
-	if kind == "npc" then
-		spec = if style == "fox" then specs.flicker() else (styles[style or "mira"] or styles.mira)()
+	if named then
+		spec = if style == "fox" or style == "owl" or style == "hare" then specs[style :: string]() else (styles[style or "mira"] or styles.mira)()
 	else
 		spec = specs[kind]()
 	end
-	local model = Instance.new("Model")
-	model.Name = kind
-	local rig = { model = model, joints = spec, parts = {}, colors = {}, alphas = {} }
+	local rig = newRig(kind)
+	rig.joints = spec
+	local model = rig.model
 	for _, joint in spec do
 		joint.built = {}
 		for _, s in joint.parts do

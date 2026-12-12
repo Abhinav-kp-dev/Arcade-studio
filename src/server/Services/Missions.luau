@@ -21,7 +21,7 @@ local Kit = require(Services.Parent.World.Kit)
 
 local Missions = {}
 
-local runs: { [string]: any } = {} -- contract id -> run (one per area per server)
+local runs: { [string]: any } = {} -- run id -> run. Every run has its own arena.
 local scripts: { [string]: (any) -> () } = {}
 
 local Run = {}
@@ -61,12 +61,66 @@ function Run:sendState(player: Player)
 	Remotes.get("MissionState"):FireClient(player, {
 		active = true, contract = self.id, runId = self.runId, title = Contracts[self.id].Title,
 		text = self.text, marker = self.marker, progress = self.progress, socket = self.socketPos,
+		inside = self.inside[player.UserId] == true,
 	})
 end
 
 function Run:broadcast()
 	for _, player in self:members() do
 		self:sendState(player)
+	end
+end
+
+-- A world position from coordinates local to this run's arena.
+function Run:at(x: number, y: number, z: number): Vector3
+	return Layout.at(x, y, z) + self.arena.origin
+end
+
+-- This arena's copy of Layout.Rain / Marker / Warden, in world coordinates.
+function Run:layout(name: string): any
+	return Layout.shift((Layout :: any)[name], self.arena.origin)
+end
+
+function Run:localPos(position: Vector3): Vector3
+	return position - self.arena.origin
+end
+
+local function toTown(player: Player, run)
+	run.inside[player.UserId] = nil
+	player:SetAttribute("Area", "town")
+	World.travel(player, Layout.Spawn, Layout.Board)
+	if run.arena.model.Parent then
+		run.arena.model:RemovePersistentPlayer(player)
+	end
+end
+
+local function enterArena(player: Player, run, position: Vector3, look: Vector3?)
+	run.inside[player.UserId] = true
+	run.arena.model:AddPersistentPlayer(player)
+	player:SetAttribute("Area", run.id)
+	World.travel(player, position, look)
+	if runs[run.runId] == run then
+		run:sendState(player)
+		if run.hasSpirit then
+			Spirits.ensure(player)
+		end
+	end
+end
+
+-- Waits until the first member walks through the town gate for this contract.
+function Run:waitArrival()
+	local gate = Layout.Gates[self.id]
+	self:objective(`Walk out to the {gate.label} gate.`, gate.position)
+	self:waitUntil(function()
+		return next(self.inside) ~= nil
+	end)
+end
+
+function Run:returnHome()
+	for _, player in self:members() do
+		if self.inside[player.UserId] then
+			task.spawn(toTown, player, self)
+		end
 	end
 end
 
@@ -120,9 +174,16 @@ end
 
 function Run:spawn(kind: string, position: Vector3, bounds)
 	local actor = Actors.spawn(kind, position, {
-		scale = self.scale, bounds = bounds,
+		scale = self.scale, bounds = bounds, runId = self.runId,
 		targets = function()
-			return self:members()
+			-- Only members who have actually arrived can be attacked.
+			local list = {}
+			for _, player in self:members() do
+				if self.inside[player.UserId] then
+					table.insert(list, player)
+				end
+			end
+			return list
 		end,
 	})
 	self.actors[actor] = true
@@ -184,10 +245,10 @@ function Run:prompt(part: BasePart, action: string, object: string): Player
 end
 
 local function finish(run, abandoned: boolean)
-	if runs[run.id] ~= run then
+	if runs[run.runId] ~= run then
 		return
 	end
-	runs[run.id] = nil
+	runs[run.runId] = nil
 	for actor in run.actors do
 		Actors.remove(actor)
 	end
@@ -201,10 +262,15 @@ local function finish(run, abandoned: boolean)
 			Spirits.despawn(player)
 		end
 		Remotes.get("MissionState"):FireClient(player, { active = false })
+		if run.inside[player.UserId] then
+			task.spawn(toTown, player, run)
+		end
 		if abandoned then
 			Remotes.get("Fx"):FireClient(player, { kind = "toast", text = "Contract abandoned." })
 		end
 	end
+	-- Let everyone leave before the ground goes.
+	task.delay(4, World.releaseArena, run.arena)
 end
 
 local function abort(run)
@@ -261,6 +327,9 @@ local function unlocked(player: Player, id: string): (boolean, string?)
 	if not entry then
 		return false, "Your profile is still loading."
 	end
+	if Contracts[id].NeedsSpirit and not entry.data.spiritKind then
+		return false, "First find your own spirit out in Rainwood."
+	end
 	for _, need in Contracts[id].Requires do
 		if not entry.data.completed[need] then
 			return false, "First finish: " .. Contracts[need].Title
@@ -282,10 +351,6 @@ local function accept(player: Player, id: string)
 		toast(player, "Your party leader chooses the contract.")
 		return
 	end
-	if runs[id] then
-		toast(player, "Another squad is on this contract. Try again soon.")
-		return
-	end
 	local ok, why = unlocked(player, id)
 	if not ok then
 		toast(player, why :: string)
@@ -294,18 +359,30 @@ local function accept(player: Player, id: string)
 
 	local roster, count = {}, 0
 	for _, member in Parties.members(player) do
-		if PlayerData.get(member) and not runOf(member) then
+		if PlayerData.get(member) and not runOf(member) and Contracts[id].NeedsSpirit and not PlayerData.get(member).data.spiritKind then
+			toast(member, "Find your own spirit before joining a contract.")
+		elseif PlayerData.get(member) and not runOf(member) then
 			roster[member.UserId] = true
 			count += 1
 		end
 	end
+	local arena = World.acquireArena(id)
+	if not arena then
+		toast(player, "No space for another squad right now. Try again soon.")
+		return
+	end
+	if runOf(player) or not player.Parent then
+		World.releaseArena(arena)
+		return
+	end
 	local run = setmetatable({
-		id = id, runId = HttpService:GenerateGUID(false), roster = roster,
+		id = id, runId = HttpService:GenerateGUID(false), roster = roster, arena = arena,
 		scale = GameConfig.PartyHealthScale[math.clamp(count, 1, 4)],
-		actors = {}, cleanups = {}, sockets = {}, text = "", respawn = Layout.Spawn,
+		actors = {}, cleanups = {}, sockets = {}, inside = {}, text = "",
+		respawn = Layout.shift((Layout :: any)[id:sub(1, 1):upper() .. id:sub(2)], arena.origin).Arrive,
 		paid = false, hasSpirit = false, emptySince = nil,
 	}, Run)
-	runs[id] = run
+	runs[run.runId] = run
 
 	for _, member in run:members() do
 		if PlayerData.get(member).data.spirit then
@@ -333,7 +410,7 @@ local function sendBoard(player: Player)
 		table.insert(list, {
 			id = id, title = info.Title, kind = info.Type, summary = info.Summary,
 			coin = info.Coin, reputation = info.Reputation,
-			locked = not ok, why = why, busy = runs[id] ~= nil,
+			locked = not ok, why = why,
 			done = entry ~= nil and entry.data.completed[id] ~= nil,
 		})
 	end
@@ -353,19 +430,19 @@ function Missions.start(contractScripts)
 		return run ~= nil and run.actors[actor] == true
 	end)
 
-	Spirits.setCommandHandler(function(player)
+	Spirits.addCommandHandler(function(player)
 		local run = runOf(player)
 		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		if not run or not hrp then
-			return
+			return false
 		end
 		for socket in run.sockets do
 			if ((hrp :: BasePart).Position - socket.position).Magnitude <= socket.radius then
 				socket.by = player
-				return
+				return true
 			end
 		end
-		toast(player, "Flicker finds nothing to light here.")
+		return false
 	end)
 
 	World.BoardPrompt.Triggered:Connect(function(player)
@@ -383,6 +460,9 @@ function Missions.start(contractScripts)
 			if run then
 				run.roster[player.UserId] = nil
 				Remotes.get("MissionState"):FireClient(player, { active = false })
+				if run.inside[player.UserId] then
+					task.spawn(toTown, player, run)
+				end
 				local entry = PlayerData.get(player)
 				if not (entry and entry.data.spirit) then
 					Spirits.despawn(player)
@@ -400,24 +480,14 @@ function Missions.start(contractScripts)
 
 	-- Downed players rejoin at the checkpoint; completed objectives stay completed.
 	local function watch(player: Player)
-		-- An unlocked route is visible again on the next visit.
-		local profile = PlayerData.get(player)
-		if profile and profile.data.routes.oldBridge and not runs.warden then
-			World.OldBridge.restore()
-			World.NearLantern(true)
-			World.FarLantern(true)
-		end
+		player:SetAttribute("Area", "town")
 		local function onCharacter(character: Model)
 			local run = runOf(player)
-			if run then
+			if run and run.inside[player.UserId] then
 				local hrp = character:WaitForChild("HumanoidRootPart", 5)
 				task.wait(0.2)
 				if hrp and runOf(player) == run then
-					character:PivotTo(CFrame.new(run.respawn + Vector3.new(0, 4, 0)))
-					run:sendState(player)
-					if run.hasSpirit then
-						Spirits.ensure(player)
-					end
+					enterArena(player, run, run.respawn)
 				end
 			end
 		end
@@ -431,6 +501,47 @@ function Missions.start(contractScripts)
 		end
 	end
 	PlayerData.onReady(watch)
+
+	World.fallTarget = function(player: Player, from: Vector3): Vector3
+		local run = runOf(player)
+		if run and run.inside[player.UserId] then
+			return run.respawn
+		end
+		-- A tumble into the ravine puts you back on the near bank, not all the way home.
+		if from.X > Layout.Ravine[1] - 20 and from.X < Layout.Ravine[2] + 20 then
+			return Layout.at(Layout.Ravine[1] - 30, 0, -64)
+		end
+		return Layout.Spawn
+	end
+
+	-- Gates into arenas, and the far shore, which only route holders may visit.
+	task.spawn(function()
+		while true do
+			task.wait(0.25)
+			for _, player in Players:GetPlayers() do
+				local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if not hrp then
+					continue
+				end
+				local position = hrp.Position
+				local run = runOf(player)
+				if run and not run.inside[player.UserId] then
+					local gate = Layout.Gates[run.id]
+					local flat = Vector3.new(position.X - gate.position.X, 0, position.Z - gate.position.Z)
+					if flat.Magnitude < 7 then
+						task.spawn(enterArena, player, run, run.respawn)
+					end
+				end
+				local lo, hi = Layout.FarShoreMin, Layout.FarShoreMax
+				if position.X > lo.X and position.X < hi.X + 80 and math.abs(position.Z) < 760 then
+					local entry = PlayerData.get(player)
+					if not (entry and entry.data.routes.oldBridge) then
+						task.spawn(World.travel, player, Layout.at(Layout.Ravine[1] - 30, 0, -64), Layout.Spawn)
+					end
+				end
+			end
+		end
+	end)
 
 	-- A run whose players have all gone is closed after a grace period for reconnects.
 	task.spawn(function()
@@ -453,6 +564,7 @@ end
 
 -- The final step of every contract: walk back and claim at the board.
 function Run:claimAtBoard()
+	self:returnHome()
 	self.claimable = true
 	self:checkpoint(Layout.Spawn)
 	self:objective("Return to the guild board and claim your reward.", Layout.Board)

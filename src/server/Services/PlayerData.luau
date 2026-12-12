@@ -15,6 +15,7 @@ local PlayerData = {}
 local store: DataStore? = nil
 local profiles: { [Player]: any } = {}
 local readyCallbacks: { (Player) -> () } = {}
+local changeCallbacks: { (Player, any) -> () } = {}
 
 local function default()
 	local owned = {}
@@ -24,8 +25,8 @@ local function default()
 		end
 	end
 	return {
-		version = 1, revision = 0, rank = "E", reputation = 0, coin = 0, spirit = false,
-		completed = {}, trophies = {}, routes = {}, owned = owned, den = {},
+		version = 2, revision = 0, rank = "E", reputation = 0, coin = 0, spirit = false,
+		completed = {}, trophies = {}, routes = {}, lanterns = {}, hearts = 0, lastMail = 0, owned = owned, den = {},
 	}
 end
 
@@ -44,6 +45,10 @@ function PlayerData.onReady(callback: (Player) -> ())
 	end
 end
 
+function PlayerData.onChange(callback: (Player, any) -> ())
+	table.insert(changeCallbacks, callback)
+end
+
 function PlayerData.push(player: Player)
 	local entry = profiles[player]
 	if not entry then
@@ -53,6 +58,7 @@ function PlayerData.push(player: Player)
 	Remotes.get("Profile"):FireClient(player, {
 		rank = data.rank, reputation = data.reputation, coin = data.coin, spirit = data.spirit,
 		completed = data.completed, trophies = data.trophies, routes = data.routes,
+		spiritKind = data.spiritKind, spiritName = data.spiritName, lanterns = data.lanterns,
 		owned = data.owned, den = data.den, saving = entry.canSave,
 	})
 	local stats = player:FindFirstChild("leaderstats")
@@ -60,6 +66,7 @@ function PlayerData.push(player: Player)
 		local rank = stats:FindFirstChild("Rank") :: StringValue
 		local coin = stats:FindFirstChild("Coin") :: IntValue
 		rank.Value = data.rank
+		player:SetAttribute("Rank", data.rank) -- name tags read this
 		coin.Value = data.coin
 	end
 end
@@ -73,6 +80,9 @@ function PlayerData.update(player: Player, change: (any) -> ())
 	change(entry.data)
 	entry.dirty = true
 	PlayerData.push(player)
+	for _, callback in changeCallbacks do
+		task.spawn(callback, player, entry.data)
+	end
 end
 
 local function save(player: Player)
@@ -138,6 +148,11 @@ local function setup(player: Player)
 	if not player.Parent then
 		return
 	end
+	-- Version 1 saves had one spirit, the fox from the first contract.
+	if data.spirit and not data.spiritKind then
+		data.spiritKind, data.spiritName = "fox", "Flicker"
+	end
+	data.version = 2
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -170,6 +185,13 @@ function PlayerData.start()
 	end
 
 	Players.PlayerAdded:Connect(setup)
+	local asked: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+	Remotes.get("Ready").OnServerEvent:Connect(function(player)
+		if os.clock() - (asked[player] or 0) > 2 then
+			asked[player] = os.clock()
+			PlayerData.push(player)
+		end
+	end)
 	for _, player in Players:GetPlayers() do
 		task.spawn(setup, player)
 	end

@@ -1,0 +1,208 @@
+-- The Wickrest guild hall: a big walk-in building with the contract board, Captain Mira's desk,
+-- Nera's map table, a party table, seats by the fire and the roll of honour.
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Layout = require(ReplicatedStorage:WaitForChild("Shared").Layout)
+local Kit = require(script.Parent.Kit)
+
+local Guild = {}
+
+local C = Color3.fromRGB
+local V = Vector3.new
+local WOOD, TIMBER, STONE = C(132, 94, 62), C(78, 52, 36), C(126, 122, 130)
+local PLASTER, ROOF, CREAM, GOLD = C(230, 214, 184), C(84, 62, 140), C(236, 222, 186), C(255, 196, 100)
+local BANNER = C(128, 40, 58)
+local PLANK, COBBLE, METAL, FABRIC, NEON = Enum.Material.WoodPlanks, Enum.Material.Cobblestone, Enum.Material.Metal, Enum.Material.Fabric, Enum.Material.Neon
+
+local DOOR = 14
+
+function Guild.build(parent: Instance, out)
+	local model = Instance.new("Model")
+	model.Name = "GuildHall"
+	local W, D, HEIGHT = Layout.GuildHall.width, Layout.GuildHall.depth, Layout.GuildHall.height
+	-- Local space: floor centre at the origin, the door on -Z.
+	local base = CFrame.new(Layout.Guild)
+
+	local function p(offset: Vector3, size: Vector3, color: Color3, material: Enum.Material?, collide: boolean?): Part
+		return Kit.part(model, { size = size, cf = base * CFrame.new(offset), color = color, mat = material, collide = collide })
+	end
+	local function roofPart(part: BasePart)
+		part:SetAttribute("Building", "guild")
+		CollectionService:AddTag(part, "FadeRoof")
+	end
+	local function lamp(offset: Vector3, range: number)
+		local bulb = Kit.part(model, { shape = Enum.PartType.Ball, size = Vector3.one * 1.3, cf = base * CFrame.new(offset), color = C(255, 214, 150), mat = NEON, collide = false, shadow = false })
+		Kit.light(bulb, C(255, 196, 120), range, 0.9)
+		return bulb
+	end
+	local function seat(offset: Vector3, facing: number)
+		local s = Instance.new("Seat")
+		s.Size = V(3, 0.6, 2.2)
+		s.CFrame = base * CFrame.new(offset) * CFrame.Angles(0, facing, 0)
+		s.Color = WOOD
+		s.Material = Enum.Material.Wood
+		s.Anchored = true
+		s.TopSurface = Enum.SurfaceType.Smooth
+		s.Parent = model
+		Kit.part(model, { size = V(3, 2.4, 0.4), cf = s.CFrame * CFrame.new(0, 1.4, 1.1), color = TIMBER, mat = Enum.Material.Wood, collide = false })
+	end
+
+	-- Floor and front steps
+	p(V(0, 0.1, 0), V(W + 2, 0.5, D + 2), STONE, COBBLE)
+	p(V(0, 0.32, 0), V(W, 0.3, D), C(150, 112, 78), PLANK)
+	p(V(0, 0.12, -D / 2 - 3), V(DOOR + 6, 0.35, 5), STONE, COBBLE)
+	p(V(0, 0.5, 2), V(10, 0.08, D - 8), BANNER, FABRIC, false)
+	p(V(0, 0.52, 2), V(7, 0.08, D - 9), C(176, 130, 70), FABRIC, false)
+
+	-- Walls: stone to waist height, plaster above, dark timber frame
+	local function wall(offset: Vector3, size: Vector3)
+		p(V(offset.X, HEIGHT / 2, offset.Z), V(size.X, HEIGHT, size.Z), PLASTER, Enum.Material.SmoothPlastic)
+		p(V(offset.X, 1.8, offset.Z), V(size.X + 0.2, 3.2, size.Z + 0.2), STONE, COBBLE, false)
+	end
+	wall(V(0, 0, D / 2), V(W, 0, 1))
+	wall(V(-W / 2, 0, 0), V(1, 0, D))
+	wall(V(W / 2, 0, 0), V(1, 0, D))
+	local side = (W - DOOR) / 2
+	for _, s in { -1, 1 } do
+		wall(V(s * (DOOR / 2 + side / 2), 0, -D / 2), V(side, 0, 1))
+	end
+	p(V(0, HEIGHT - 2.5, -D / 2), V(DOOR, 5, 1), PLASTER, Enum.Material.SmoothPlastic)
+	for _, s in { -1, 1 } do
+		-- Door posts, and the big doors standing open
+		p(V(s * (DOOR / 2 + 0.3), (HEIGHT - 5) / 2, -D / 2), V(1.2, HEIGHT - 5, 1.6), TIMBER, Enum.Material.Wood)
+		Kit.part(model, { size = V(6.6, HEIGHT - 5.4, 0.5), cf = base * CFrame.new(s * (DOOR / 2 + 0.9), (HEIGHT - 5.4) / 2 + 0.4, -D / 2 - 3.6) * CFrame.Angles(0, s * math.rad(78), 0), color = WOOD, mat = PLANK })
+		for _, z in { -D / 2, D / 2 } do
+			p(V(s * W / 2, HEIGHT / 2, z), V(2, HEIGHT + 0.4, 2), TIMBER, Enum.Material.Wood)
+		end
+		p(V(s * W / 2, HEIGHT / 2, 0), V(1.6, HEIGHT, 1.2), TIMBER, Enum.Material.Wood, false)
+		-- Tall windows, glowing at the sides and front
+		for _, z in { -10, 10 } do
+			p(V(s * (W / 2 + 0.55), 8, z), V(0.1, 6, 4), C(255, 210, 140), NEON, false)
+			p(V(s * (W / 2 + 0.66), 8, z), V(0.1, 6.4, 0.3), TIMBER, Enum.Material.Wood, false)
+			p(V(s * (W / 2 + 0.66), 8, z), V(0.1, 0.3, 4.4), TIMBER, Enum.Material.Wood, false)
+		end
+		for _, x in { 13, 22 } do
+			p(V(s * x, 8, -D / 2 - 0.55), V(4, 6, 0.1), C(255, 210, 140), NEON, false)
+			p(V(s * x, 8, -D / 2 - 0.66), V(0.3, 6.4, 0.1), TIMBER, Enum.Material.Wood, false)
+			p(V(s * x, 8, -D / 2 - 0.66), V(4.4, 0.3, 0.1), TIMBER, Enum.Material.Wood, false)
+		end
+		-- Banners beside the door
+		p(V(s * 8.8, 9, -D / 2 - 0.9), V(2.4, 7, 0.2), BANNER, FABRIC, false)
+		p(V(s * 8.8, 10, -D / 2 - 1.05), V(1, 1.4, 0.1), GOLD, NEON, false)
+	end
+	for _, y in { HEIGHT, 5.5 } do
+		p(V(0, y, D / 2), V(W + 1, 0.8, 1.4), TIMBER, Enum.Material.Wood, false)
+		p(V(-W / 2, y, 0), V(1.4, 0.8, D + 1), TIMBER, Enum.Material.Wood, false)
+		p(V(W / 2, y, 0), V(1.4, 0.8, D + 1), TIMBER, Enum.Material.Wood, false)
+	end
+	p(V(0, HEIGHT, -D / 2), V(W + 1, 0.8, 1.4), TIMBER, Enum.Material.Wood, false)
+	local name = p(V(0, HEIGHT - 2.4, -D / 2 - 0.8), V(13, 2.6, 0.4), TIMBER, Enum.Material.Wood, false)
+	Kit.sign(name, "WICKREST GUILD", Enum.NormalId.Front)
+
+	-- A tall gabled roof that never blocks the camera and fades while you are inside.
+	for _, s in { -1, 1 } do
+		roofPart(Kit.wedge(model, {
+			size = V(W + 5, 13, D / 2 + 3),
+			cf = base * CFrame.new(0, HEIGHT + 6.6, s * (D / 4 + 1.5)) * CFrame.Angles(0, if s == 1 then math.pi else 0, 0),
+			color = ROOF, mat = Enum.Material.Slate, collide = false,
+		}))
+	end
+	roofPart(p(V(0, HEIGHT + 13.4, 0), V(W + 6, 0.8, 1.4), TIMBER, Enum.Material.Wood, false))
+	roofPart(p(V(W * 0.36, HEIGHT + 11, D * 0.22), V(3, 8, 3), STONE, Enum.Material.Brick, false))
+
+	-- Rafters with hanging lamps
+	for _, x in { -16, 0, 16 } do
+		p(V(x, HEIGHT - 0.6, 0), V(0.9, 0.9, D), TIMBER, Enum.Material.Wood, false)
+		p(V(x, HEIGHT - 2.4, 0), V(0.12, 3, 0.12), C(60, 54, 50), METAL, false)
+		lamp(V(x, HEIGHT - 4.4, 0), 30)
+	end
+
+	-- Contract board on the west wall
+	local boardAt = V(-W / 2 + 0.9, 5, 0)
+	local board = Kit.part(model, { name = "GuildBoard", size = V(0.5, 6, 10), cf = base * CFrame.new(boardAt), color = WOOD, mat = PLANK })
+	local header = p(boardAt + V(0.1, 3.8, 0), V(0.7, 1.4, 10.6), TIMBER, Enum.Material.Wood)
+	Kit.sign(header, "CONTRACTS", Enum.NormalId.Right)
+	local rng = Random.new(7)
+	for i = 1, 9 do
+		local col, row = (i - 1) % 3 - 1, math.floor((i - 1) / 3) - 1
+		Kit.part(model, { size = V(0.1, 1.5, 2), cf = base * CFrame.new(boardAt + V(0.32, row * -1.8, col * 2.9)) * CFrame.Angles(rng:NextNumber(-0.12, 0.12), 0, 0), color = CREAM, collide = false })
+	end
+	out.BoardPrompt = Kit.prompt(board, "Contracts", "Guild board")
+	out.BoardPrompt.MaxActivationDistance = 14
+
+	-- Captain Mira's desk at the back, under a crest
+	p(V(0, 1.9, D / 2 - 8), V(12, 3, 2.4), WOOD, PLANK)
+	p(V(0, 3.55, D / 2 - 8), V(12.6, 0.3, 3), TIMBER, Enum.Material.Wood)
+	p(V(-3, 3.8, D / 2 - 8), V(2.2, 0.2, 1.6), CREAM, nil, false)
+	lamp(V(4.4, 4.6, D / 2 - 8), 14)
+	p(V(0, 10, D / 2 - 0.8), V(7, 8, 0.2), BANNER, FABRIC, false)
+	local crest = p(V(0, 11, D / 2 - 1), V(3, 3, 0.3), GOLD, METAL, false)
+	crest.CFrame *= CFrame.Angles(0, 0, math.rad(45))
+
+	-- Nera's map table
+	local table_ = p(V(19, 2.4, 8), V(8, 0.5, 6), WOOD, PLANK)
+	for _, x in { 16, 22 } do
+		for _, z in { 6, 10 } do
+			p(V(x, 1.2, z), V(0.6, 2, 0.6), TIMBER, Enum.Material.Wood)
+		end
+	end
+	p(V(19, 2.72, 8), V(7, 0.1, 5), CREAM, nil, false)
+	for i = 1, 5 do
+		p(V(16.6 + i * 0.9, 2.8, 7 + (i % 3)), V(0.5, 0.2, 0.5), if i % 2 == 0 then C(80, 130, 200) else C(190, 70, 70), nil, false)
+	end
+	out.NeraPrompt = Kit.prompt(table_, "Show trophies", "Surveyor Nera")
+
+	-- Party table with chairs
+	local round = Kit.pillar(model, (base * CFrame.new(-15, 2.4, -9)).Position, 0.5, 7, WOOD, PLANK)
+	Kit.pillar(model, (base * CFrame.new(-15, 1.2, -9)).Position, 2, 1, TIMBER, Enum.Material.Wood)
+	lamp(V(-15, 3.6, -9), 12)
+	out.PartyPrompt = Kit.prompt(round, "Form a party", "Party table")
+	seat(V(-15, 1.2, -14.4), math.pi)
+	seat(V(-15, 1.2, -3.6), 0)
+	seat(V(-20.4, 1.2, -9), -math.pi / 2)
+	seat(V(-9.6, 1.2, -9), math.pi / 2)
+
+	-- Fireplace on the east wall, with benches to warm yourself
+	p(V(W / 2 - 1.6, 4, -6), V(2.4, 8, 9), STONE, Enum.Material.Brick)
+	p(V(W / 2 - 3, 2.2, -6), V(0.6, 3.6, 5), C(30, 22, 22), nil, false)
+	p(V(W / 2 - 3, 8.2, -6), V(1.6, 0.6, 10), TIMBER, Enum.Material.Wood, false)
+	for i, turn in { 0.35, -0.35 } do
+		Kit.part(model, { shape = Enum.PartType.Cylinder, size = V(3.6, 0.7, 0.7), cf = base * CFrame.new(W / 2 - 3.3, 0.8 + i * 0.25, -6) * CFrame.Angles(0, math.pi / 2 + turn, 0), color = C(86, 56, 38), mat = Enum.Material.Wood, collide = false, shadow = false })
+	end
+	local embers = p(V(W / 2 - 3.2, 0.65, -6), V(0.8, 0.2, 2.8), C(255, 130, 50), NEON, false)
+	local fire = Instance.new("Fire")
+	fire.Size, fire.Heat = 4, 6
+	fire.Parent = embers
+	Kit.light(embers, C(255, 140, 60), 24, 1.4)
+	seat(V(W / 2 - 9, 1.2, -10), -math.pi / 2)
+	seat(V(W / 2 - 9, 1.2, -2), -math.pi / 2)
+
+	-- Roll of honour: who is in town, and their rank
+	local roll = p(V(-W / 2 + 0.9, 7, 13), V(0.4, 9, 8), TIMBER, Enum.Material.Wood, false)
+	local gui = Instance.new("SurfaceGui")
+	gui.Face = Enum.NormalId.Right
+	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	gui.PixelsPerStud = 40
+	local text = Instance.new("TextLabel")
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundTransparency = 1
+	text.Font = Enum.Font.Antique
+	text.TextSize = 26
+	text.TextColor3 = CREAM
+	text.TextYAlignment = Enum.TextYAlignment.Top
+	text.Text = "ROLL OF HONOUR"
+	text.Parent = gui
+	gui.Parent = roll
+	out.RollOfHonour = text
+
+	-- Crates, barrels and a plant in the corners
+	for _, v in { { -W / 2 + 3, D / 2 - 3 }, { -W / 2 + 6, D / 2 - 3 } } do
+		Kit.pillar(model, (base * CFrame.new(v[1], 1.8, v[2])).Position, 3, 2.4, WOOD, PLANK)
+	end
+	p(V(W / 2 - 3, 1.5, D / 2 - 3), V(2.6, 2.4, 2.6), WOOD, PLANK)
+
+	model.Parent = parent
+end
+
+return Guild

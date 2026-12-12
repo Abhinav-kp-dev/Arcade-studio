@@ -18,10 +18,18 @@ local comboIndex, comboAt = 0, 0
 
 local DURATION = { attack = Balance.Attack.Cooldown, dodge = Balance.Dodge.Cooldown, reed = Balance.ReedStep.Cooldown, ash = Balance.AshArc.Cooldown, spirit = Balance.Spirit.Cooldown }
 
--- Fraction of the cooldown still to run, for the HUD.
-function InputController.cooldown(name: string): number
-	local left = (readyAt[name] or 0) - os.clock()
-	return math.clamp(left / (DURATION[name] or 1), 0, 1)
+-- Set by the HUD so keys and gamepad buttons animate the on-screen buttons too.
+InputController.onPress = function(_id: string) end
+
+-- Fraction of the cooldown still to run and the seconds left, for the HUD.
+function InputController.cooldown(name: string): (number, number)
+	local left = math.max(0, (readyAt[name] or 0) - os.clock())
+	return math.clamp(left / (DURATION[name] or 1), 0, 1), left
+end
+
+-- Current step of the sword combo (0 once it has lapsed).
+function InputController.combo(): number
+	return if os.clock() - comboAt < Balance.Attack.ComboReset then comboIndex else 0
 end
 
 local function body(): (Model?, Humanoid?, BasePart?)
@@ -34,11 +42,26 @@ local function body(): (Model?, Humanoid?, BasePart?)
 	return character, humanoid, root
 end
 
-local function use(name: string): boolean
-	if os.clock() < (readyAt[name] or 0) or not body() then
+local queued: { [string]: boolean } = {}
+
+local function use(name: string, again: () -> ()): boolean
+	local left = (readyAt[name] or 0) - os.clock()
+	if not body() then
+		return false
+	end
+	if left > 0 then
+		-- A press just before the cooldown ends still counts, so combos feel responsive.
+		if left < 0.2 and not queued[name] then
+			queued[name] = true
+			task.delay(left + 0.01, function()
+				queued[name] = nil
+				again()
+			end)
+		end
 		return false
 	end
 	readyAt[name] = os.clock() + DURATION[name]
+	InputController.onPress(name)
 	return true
 end
 
@@ -89,7 +112,7 @@ local function dash(speed: number, time: number)
 end
 
 function InputController.attack()
-	if not use("attack") then
+	if not use("attack", InputController.attack) then
 		return
 	end
 	faceNearest(13)
@@ -101,7 +124,7 @@ function InputController.attack()
 end
 
 function InputController.dodge()
-	if not use("dodge") then
+	if not use("dodge", InputController.dodge) then
 		return
 	end
 	EffectsController.dash(player.Character, "dodge")
@@ -110,7 +133,7 @@ function InputController.dodge()
 end
 
 function InputController.reed()
-	if not use("reed") then
+	if not use("reed", InputController.reed) then
 		return
 	end
 	faceNearest(22)
@@ -121,7 +144,7 @@ function InputController.reed()
 end
 
 function InputController.ash()
-	if not use("ash") then
+	if not use("ash", InputController.ash) then
 		return
 	end
 	faceNearest(14)
@@ -130,10 +153,27 @@ function InputController.ash()
 end
 
 function InputController.spirit()
-	if not use("spirit") then
+	if not use("spirit", InputController.spirit) then
 		return
 	end
 	Remotes.get("SpiritCommand"):FireServer()
+end
+
+local WALK, RUN = 16, 25
+local running = false
+
+-- Sprint is a toggle, so it works the same with a key, a thumb or a gamepad stick.
+function InputController.sprint()
+	running = not running
+	InputController.onPress("sprint")
+	local _, humanoid = body()
+	if humanoid then
+		humanoid.WalkSpeed = if running then RUN else WALK
+	end
+end
+
+function InputController.sprinting(): boolean
+	return running
 end
 
 function InputController.ping(kind: string)
@@ -148,6 +188,8 @@ function InputController.start()
 		[Enum.KeyCode.R] = InputController.reed,
 		[Enum.KeyCode.T] = InputController.ash,
 		[Enum.KeyCode.Q] = InputController.spirit,
+		[Enum.KeyCode.V] = InputController.sprint,
+		[Enum.KeyCode.ButtonL3] = InputController.sprint,
 		[Enum.KeyCode.Z] = function()
 			InputController.ping("Follow")
 		end,
@@ -163,6 +205,12 @@ function InputController.start()
 		[Enum.KeyCode.ButtonR1] = InputController.ash,
 		[Enum.KeyCode.ButtonL1] = InputController.spirit,
 	}
+	player.CharacterAdded:Connect(function(character)
+		local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
+		if humanoid and running then
+			humanoid.WalkSpeed = RUN
+		end
+	end)
 	UserInputService.InputBegan:Connect(function(input, processed)
 		if processed then
 			return

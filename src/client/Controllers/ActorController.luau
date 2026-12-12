@@ -19,7 +19,7 @@ local sin, cos, clamp = math.sin, math.cos, math.clamp
 function ActorController.nearest(position: Vector3, range: number): BasePart?
 	local best, bestDist = nil, range
 	for root, data in actors do
-		if data.enemy and root:GetAttribute("State") ~= "dead" and root:GetAttribute("State") ~= "kneel" then
+		if data.enemy and root.Parent and root:GetAttribute("State") ~= "dead" and root:GetAttribute("State") ~= "kneel" then
 			local dist = (root.Position - position).Magnitude
 			if dist < bestDist then
 				best, bestDist = root, dist
@@ -29,9 +29,12 @@ function ActorController.nearest(position: Vector3, range: number): BasePart?
 	return best
 end
 
+-- The boss near you; other squads' wardens are far away in their own arenas.
 function ActorController.boss(): BasePart?
+	local character = game:GetService("Players").LocalPlayer.Character
+	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
 	for root, data in actors do
-		if data.kind == "orin" then
+		if data.kind == "orin" and hrp and (root.Position - hrp.Position).Magnitude < 220 then
 			return root
 		end
 	end
@@ -40,7 +43,7 @@ end
 
 local function billboard(adornee: BasePart, height: number, text: string, color: Color3, withBar: boolean)
 	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(5, 1.3)
+	gui.Size = UDim2.fromOffset(150, 38) -- a fixed size on screen, so it never fills the view up close
 	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
 	gui.Adornee = adornee
 	gui.MaxDistance = 80
@@ -91,17 +94,33 @@ local function add(root: Instance)
 	if not kind then
 		return
 	end
-	local style = root:GetAttribute("Style")
+	local style = root:GetAttribute(if kind == "spirit" then "Species" else "Style")
 	local rig = Rigs.build(kind, style, visuals)
 	local data: any = {
 		kind = kind, style = style, rig = rig, smooth = root.CFrame, seed = math.random() * 10,
-		enemy = kind == "husk" or kind == "blot" or kind == "orin", telegraphs = {}, hitAt = root:GetAttribute("HitAt"),
+		enemy = kind == "husk" or kind == "blot" or kind == "orin" or kind == "dummy", telegraphs = {}, hitAt = root:GetAttribute("HitAt"),
 		lastState = "", gait = 0,
 	}
 	actors[root] = data
+	-- Pose once at once, so a far-off actor is never left lying at the world origin.
+	Rigs.pose(rig, root.CFrame, {})
+	if data.enemy then
+		local flash = Instance.new("Highlight")
+		flash.FillColor = Color3.new(1, 1, 1)
+		flash.FillTransparency = 0.45
+		flash.OutlineTransparency = 1
+		flash.DepthMode = Enum.HighlightDepthMode.Occluded
+		flash.Enabled = false
+		flash.Parent = rig.model
+		data.flash = flash
+	end
 
 	local name = root:GetAttribute("DisplayName")
-	if kind == "npc" then
+	if kind == "spirit" then
+		data.billboard = billboard(root, 2.2, name or "", Color3.fromRGB(190, 232, 255), false)
+		data.billboard.Size = UDim2.fromScale(3.4, 0.7)
+		data.billboard.MaxDistance = 45
+	elseif kind == "npc" then
 		data.billboard = billboard(root, if style == "fox" then 2.4 else 6.2, name, Color3.fromRGB(255, 226, 160), false)
 	elseif kind == "husk" or kind == "blot" then
 		data.billboard, data.fill = billboard(root, 7, name, Color3.fromRGB(255, 190, 190), true)
@@ -190,11 +209,28 @@ local function poseFor(data, state: string, pose: string?, t: number, progress: 
 	local breathe = sin(t * 2 + data.seed) * 0.03
 	local kind = data.kind
 
-	if kind == "flicker" or data.style == "fox" then
-		offset = CFrame.new(0, (if data.kind == "npc" then 0.8 else 0) + sin(t * 3 + data.seed) * 0.18, 0)
-		angles.tail = A(0.5 + sin(t * 4) * 0.12, sin(t * 6) * 0.45, 0)
-		angles.tail2 = A(0.35, sin(t * 6 - 1) * 0.5, 0)
+	if kind == "dummy" then
+		local since2 = data.hitSince or 9
+		local wobble = math.max(0, 1 - since2 * 1.6)
+		angles.body = A(sin(since2 * 22) * wobble * 0.28, 0, sin(since2 * 17) * wobble * 0.16)
+	elseif kind == "spirit" or data.style == "fox" then
+		local busy = (data.speed or 0) > 2
 		angles.head = A(sin(t * 1.7) * 0.1, sin(t * 0.9) * 0.3, 0)
+		if data.style == "owl" then
+			offset = CFrame.new(0, sin(t * 2.4 + data.seed) * 0.35, 0) * A(if busy then -0.25 else 0, 0, 0)
+			local flap = sin(t * (if busy then 14 else 7)) * (if busy then 0.8 else 0.4)
+			angles.wingL = A(0, 0, -flap)
+			angles.wingR = A(0, 0, flap)
+		elseif data.style == "hare" then
+			local hop = if busy then math.abs(sin(t * 9)) else 0
+			offset = CFrame.new(0, hop * 1.3 + sin(t * 2 + data.seed) * 0.05, 0) * A(if busy then sin(t * 9) * 0.3 else 0, 0, 0)
+			angles.ears = A(if busy then 0.7 else sin(t * 1.3) * 0.12, 0, sin(t * 2.1) * 0.06)
+			angles.tail = A(0, sin(t * 5) * 0.25, 0)
+		else
+			offset = CFrame.new(0, (if data.kind == "npc" then 0.8 else 0) + sin(t * 3 + data.seed) * 0.18, 0)
+			angles.tail = A(0.5 + sin(t * 4) * 0.12, sin(t * 6) * 0.45, 0)
+			angles.tail2 = A(0.35, sin(t * 6 - 1) * 0.5, 0)
+		end
 	elseif kind == "npc" then
 		angles.torso = A(breathe, 0, 0)
 		angles.head = A(0, sin(t * 0.6 + data.seed) * 0.35, 0)
@@ -293,7 +329,12 @@ function ActorController.start()
 	RunService.RenderStepped:Connect(function(dt)
 		local server = Workspace:GetServerTimeNow()
 		local t = os.clock()
+		local eye = Workspace.CurrentCamera.CFrame.Position
 		for root, data in actors do
+			-- Skip animation for anything too far away to see.
+			if (root.Position - eye).Magnitude > 230 then
+				continue
+			end
 			local state = root:GetAttribute("State") or "idle"
 			local since = server - (root:GetAttribute("StateStart") or server)
 			local duration = root:GetAttribute("StateDur") or 0
@@ -301,6 +342,10 @@ function ActorController.start()
 
 			local target = root.CFrame
 			data.smooth = if (data.smooth.Position - target.Position).Magnitude > 20 then target else data.smooth:Lerp(target, clamp(dt * 14, 0, 1))
+			data.hitSince = server - (root:GetAttribute("HitAt") or 0)
+			local last = data.lastAt or target.Position
+			data.speed = (data.speed or 0) * 0.8 + ((target.Position - last).Magnitude / math.max(dt, 1 / 240)) * 0.2
+			data.lastAt = target.Position
 			local offset, angles = poseFor(data, state, root:GetAttribute("Pose"), t, progress, since)
 			Rigs.pose(data.rig, data.smooth * offset, angles)
 
@@ -318,10 +363,9 @@ function ActorController.start()
 			if data.enemy then
 				drawTelegraph(data, root, progress)
 				local hit = root:GetAttribute("HitAt")
-				local flashing = hit ~= nil and server - hit < 0.1
+				data.flash.Enabled = hit ~= nil and server - hit < 0.1
 				for _, part in data.rig.parts do
 					local base = data.rig.alphas[part]
-					part.Color = if flashing then Color3.new(1, 1, 1) else data.rig.colors[part]
 					part.Transparency = if state == "dead" then base + (1 - base) * clamp(since / 0.6, 0, 1) else base
 				end
 				if data.fill then

@@ -51,22 +51,29 @@ local function strike(player: Player, damage: number, stagger: number, range: nu
 		return
 	end
 	for _, actor in Actors.inRange(root.Position, root.CFrame.LookVector, range, minDot) do
-		if canHit(player, actor) then
+		if actor.kind == "dummy" or actor.wild or canHit(player, actor) then
 			local amount = damage
 			if staggeredBonus and actor.state == "staggered" then
 				amount *= staggeredBonus
 			end
 			local at = actor.root.Position
-			local dealt = Actors.damage(actor, amount, stagger)
+			local dealt = Actors.damage(actor, amount, stagger, player)
 			if dealt > 0 then
-				Remotes.get("Fx"):FireAllClients({ kind = "hit", position = at + Vector3.new(0, if actor.kind == "orin" then 8 else 4, 0), amount = dealt, by = player.UserId })
+				Remotes.fxNear(at, { kind = "hit", position = at + Vector3.new(0, if actor.kind == "orin" then 8 else 4, 0), amount = dealt, by = player.UserId })
 			end
 		end
 	end
 end
 
+local function nearby(player: Player, data: any)
+	local root = body(player)
+	if root then
+		Remotes.fxNear(root.Position, data)
+	end
+end
+
 local function swing(player: Player, style: string)
-	Remotes.get("Fx"):FireAllClients({ kind = "swing", userId = player.UserId, style = style })
+	nearby(player, { kind = "swing", userId = player.UserId, style = style })
 end
 
 local function attack(player: Player)
@@ -87,7 +94,7 @@ local function dodge(player: Player)
 		return
 	end
 	Actors.setInvulnerable(player, Balance.Dodge.Invuln)
-	Remotes.get("Fx"):FireAllClients({ kind = "dash", userId = player.UserId, style = "dodge" })
+	nearby(player, { kind = "dash", userId = player.UserId, style = "dodge" })
 end
 
 local function technique(player: Player, name: unknown)
@@ -101,7 +108,7 @@ local function technique(player: Player, name: unknown)
 			return
 		end
 		Actors.setInvulnerable(player, cfg.Invuln)
-		Remotes.get("Fx"):FireAllClients({ kind = "dash", userId = player.UserId, style = "reed" })
+		nearby(player, { kind = "dash", userId = player.UserId, style = "reed" })
 		swing(player, "reed")
 		strike(player, cfg.Damage, cfg.Stagger, cfg.Range, 0.6)
 	elseif name == "ash" then

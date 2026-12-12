@@ -312,6 +312,9 @@ local function onFx(data)
 		EffectsController.shake(0.3)
 	elseif kind == "ping" then
 		ping(data)
+	elseif kind == "coin" then
+		floatText(data.position, `+{data.amount} coin`, Color3.fromRGB(255, 214, 110), 1.2)
+		EffectsController.sound("Chime", 0.2, 1.8)
 	end
 end
 
@@ -347,16 +350,38 @@ local function startAmbience()
 	shade.Name = "RainShade"
 	shade.Parent = Lighting
 
+	-- Each mission area has its own mood.
+	local moods = {
+		marker = Color3.fromRGB(222, 236, 255),
+		warden = Color3.fromRGB(255, 218, 202),
+		["Marker Highlands"] = Color3.fromRGB(226, 238, 255),
+		["Old Bridge Gorge"] = Color3.fromRGB(255, 226, 208),
+		["Lantern Marsh"] = Color3.fromRGB(214, 240, 220),
+		Rainwood = Color3.fromRGB(255, 236, 204),
+	}
+	-- Lantern Night darkens the sky, for those out in the valley.
+	local DAY, NIGHT = 16.2, 19.4
+	local dusk = 0
+	local tint = Color3.new(1, 1, 1)
+
 	local wet = 0
 	RunService.RenderStepped:Connect(function(dt)
 		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		local raining = hrp ~= nil and (hrp :: BasePart).Position.X < -44
-		wet += ((if raining then 1 else 0) - wet) * math.min(1, dt * 1.5)
+		local area = player:GetAttribute("Area")
+		local place = if area == "town" and hrp then Layout.regionAt((hrp :: BasePart).Position) else area
+		-- Rain belongs to the Rain Trail set piece; out in Rainwood it is warm and clear.
+		local goal = if hrp and place == "rain" then 1 else 0
+		tint = tint:Lerp(moods[place] or Color3.new(1, 1, 1), math.min(1, dt * 1.5))
+		wet += (goal - wet) * math.min(1, dt * 1.5)
+		dusk += ((if Workspace:GetAttribute("LanternNight") and area == "town" then 1 else 0) - dusk) * math.min(1, dt * 0.8)
+		if Workspace:FindFirstChild("LanternOath") then
+			Lighting.ClockTime = DAY + (NIGHT - DAY) * dusk
+		end
 		rain.Rate = if wet > 0.05 then 650 * wet else 0
 		rainSound.Volume = 0.45 * wet
 		shade.Brightness = 0.02 * wet
 		shade.Saturation = -0.2 * wet
-		shade.TintColor = Color3.new(1, 1, 1):Lerp(Color3.fromRGB(200, 214, 255), wet)
+		shade.TintColor = tint:Lerp(Color3.fromRGB(200, 214, 255), wet)
 		cloud.CFrame = CFrame.new(camera.CFrame.Position + Vector3.new(0, 24, 0) + camera.CFrame.LookVector * Vector3.new(20, 0, 20))
 
 		if shake > 0.01 and camera.CameraType == Enum.CameraType.Custom then

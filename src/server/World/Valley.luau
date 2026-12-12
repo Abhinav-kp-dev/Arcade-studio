@@ -1,0 +1,459 @@
+-- The open valley around Wickrest: its ground, the four regions, the roads and the great
+-- lanterns. The town is painted on top afterwards.
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Layout = require(ReplicatedStorage:WaitForChild("Shared").Layout)
+local Kit = require(script.Parent.Kit)
+local Scenery = require(script.Parent.Scenery)
+local Ground = require(script.Parent.Ground)
+
+local Valley = {}
+
+local H, at = Layout.H, Layout.at
+local C = Color3.fromRGB
+local WOOD, DARK, STONE = C(128, 92, 60), C(70, 48, 36), C(132, 130, 140)
+local MAT = Enum.Material
+
+local function group(root: Instance, name: string): Folder
+	local folder = Instance.new("Folder")
+	folder.Name = name
+	folder.Parent = root
+	return folder
+end
+
+---------------------------------------------------------------- where not to plant things
+local function clearSpot(x: number, z: number): boolean
+	-- the town
+	if math.abs(x) < Layout.TownMax.X + 14 and math.abs(z) < Layout.TownMax.Z + 14 then
+		return false
+	end
+	-- the four roads
+	if (math.abs(z) < 14 and x > -640 and x < 520) or (math.abs(z + 64) < 12 and x > 0 and x < 520)
+		or (math.abs(x) < 14 and z < 0) or (math.abs(x + 44) < 12 and z > 0 and z < 580) then
+		return false
+	end
+	if x > Layout.Ravine[1] - 14 and x < Layout.Ravine[2] + 10 then
+		return false
+	end
+	-- the far shore is planted by the town builder
+	if x > Layout.FarShoreMin.X - 12 and x < Layout.FarShoreMax.X + 12 and z > Layout.FarShoreMin.Z - 12 and z < Layout.FarShoreMax.Z + 12 then
+		return false
+	end
+	-- the ramp up to the terrace and its edges
+	local t = Layout.Terrace
+	if math.abs(x) < t.maxX + 8 and z < t.rampSouth + 8 and z > t.south - 8 then
+		return false
+	end
+	for _, camp in Layout.Camps do
+		if math.abs(x - camp[1]) < 20 and math.abs(z - camp[2]) < 20 then
+			return false
+		end
+	end
+	for _, item in Layout.Gather do
+		if math.abs(x - item[1]) < 6 and math.abs(z - item[2]) < 6 then
+			return false
+		end
+	end
+	for _, p in Layout.LostSpirits do
+		if math.abs(x - p.X) < 11 and math.abs(z - p.Z) < 11 then
+			return false
+		end
+	end
+	for _, lantern in Layout.Lanterns do
+		if math.abs(x - lantern.position.X) < 18 and math.abs(z - lantern.position.Z) < 18 then
+			return false
+		end
+	end
+	for _, gate in Layout.Gates do
+		if math.abs(x - gate.position.X) < 24 and math.abs(z - gate.position.Z) < 24 then
+			return false
+		end
+	end
+	return true
+end
+
+-- Ground height at a point (the northern terrace is raised).
+local function heightAt(x: number, z: number): number
+	local t = Layout.Terrace
+	if math.abs(x) <= t.maxX and z <= t.south then
+		return t.height
+	end
+	return 0
+end
+
+-- Things already planted, in 40-stud cells, so trunks and crowns never pile into each other.
+local planted: { [string]: { { number } } } = {}
+
+local function roomFor(x: number, z: number, radius: number): boolean
+	local cx, cz = math.floor(x / 40), math.floor(z / 40)
+	for i = cx - 1, cx + 1 do
+		for k = cz - 1, cz + 1 do
+			for _, other in planted[`{i},{k}`] or {} do
+				local need = radius + other[3]
+				if (x - other[1]) ^ 2 + (z - other[2]) ^ 2 < need * need then
+					return false
+				end
+			end
+		end
+	end
+	return true
+end
+
+local function claim(x: number, z: number, radius: number)
+	local key = `{math.floor(x / 40)},{math.floor(z / 40)}`
+	planted[key] = planted[key] or {}
+	table.insert(planted[key], { x, z, radius })
+end
+
+-- Places up to `count` things on dry, open, level ground. `radius` is each one's personal
+-- space; the whole footprint must be on the same ground, never in water, a cliff or a hill.
+local function scatter(rng: Random, x0: number, x1: number, z0: number, z1: number, count: number, radius: number, place: (Vector3) -> ())
+	local placed, tries = 0, 0
+	local foot = math.min(radius * 0.6, 7)
+	while placed < count and tries < count * 12 do
+		tries += 1
+		local x, z = rng:NextNumber(x0, x1), rng:NextNumber(z0, z1)
+		if clearSpot(x, z) and roomFor(x, z, radius) then
+			local y = H + heightAt(x, z)
+			if Ground.level(x, z, y) and Ground.level(x - foot, z, y) and Ground.level(x + foot, z, y)
+				and Ground.level(x, z - foot, y) and Ground.level(x, z + foot, y) then
+				placed += 1
+				claim(x, z, radius)
+				place(at(x, heightAt(x, z), z))
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------- ground
+local function terrain(rng: Random)
+	local lo, hi = Layout.ValleyMin, Layout.ValleyMax
+	Ground.tiles(lo.X, hi.X, H, lo.Z, hi.Z)
+
+	-- Mountains all round
+	for i = 1, 46 do
+		local a = i / 46 * math.pi * 2 + rng:NextNumber(-0.05, 0.05)
+		local position = Vector3.new(math.cos(a) * rng:NextNumber(830, 880), H - 24, math.sin(a) * rng:NextNumber(770, 820))
+		Ground.mountain(position, rng:NextNumber(62, 100), rng)
+	end
+
+	-- Forest floor in Rainwood, stony ground in the highlands, mud in the marsh
+	for _ = 1, 34 do
+		local x, z = rng:NextInteger(-180, -50) * 4, rng:NextInteger(-58, 58) * 4
+		Ground.surface(x, x + rng:NextInteger(5, 12) * 4, H, z, z + rng:NextInteger(5, 12) * 4, MAT.LeafyGrass)
+	end
+	for _ = 1, 30 do
+		local x, z = rng:NextInteger(-100, 96) * 4, rng:NextInteger(-92, -46) * 4
+		Ground.surface(x, x + rng:NextInteger(4, 9) * 4, H, z, z + rng:NextInteger(4, 9) * 4, MAT.Rock)
+	end
+	for _ = 1, 30 do
+		local x, z = rng:NextInteger(-100, 92) * 4, rng:NextInteger(44, 164) * 4
+		Ground.surface(x, x + rng:NextInteger(4, 10) * 4, H, z, z + rng:NextInteger(4, 10) * 4, MAT.Mud)
+	end
+
+	-- The northern terrace and its ramp
+	local t = Layout.Terrace
+	Ground.fill(-t.maxX, t.maxX, H - 4, H + t.height - 2, lo.Z, t.south, MAT.Rock)
+	Ground.fill(-t.maxX, t.maxX, H + t.height - 6, H + t.height - 2, lo.Z, t.south, MAT.Grass)
+	Ground.ramp(-t.maxX, t.maxX, H, H + t.height, t.rampSouth, t.south, MAT.Grass)
+
+	-- A shallow stream through Rainwood, and marsh pools: wade, do not swim.
+	local function shallow(x0, x1, z0, z1)
+		Ground.clear(x0, x1, H - 4, H + 4, z0, z1)
+		Ground.fill(x0, x1, H - 4, H - 2.4, z0, z1, MAT.Water)
+	end
+	for z = -260, 240, 20 do
+		local x = -248 + math.floor(math.sin(z / 55) * 4) * 4
+		shallow(x - 8, x + 8, z, z + 20)
+	end
+	for _ = 1, 70 do
+		local x, z = rng:NextInteger(-100, 90) * 4, rng:NextInteger(48, 164) * 4
+		local w, d = rng:NextInteger(4, 9) * 4, rng:NextInteger(4, 9) * 4
+		if clearSpot(x + w / 2, z + d / 2) and clearSpot(x, z) and clearSpot(x + w, z + d) then
+			shallow(x, x + w, z, z + d)
+		end
+	end
+
+	-- The ravine before the Far Shore
+	local r0, r1 = Layout.Ravine[1], Layout.Ravine[2]
+	Ground.clear(r0, r1, H - 36, H + 40, lo.Z, hi.Z)
+	Ground.fill(r0, r1, H - 36, H - 26, lo.Z, hi.Z, MAT.Water)
+
+	-- Roads
+	Ground.surface(-636, 516, H, -8, 8, MAT.Ground)
+	Ground.surface(8, 516, H, -68, -60, MAT.Ground)
+	Ground.surface(-8, 8, H, t.rampSouth, 0, MAT.Ground)
+	Ground.surface(-8, 8, H + t.height, lo.Z + 80, t.south, MAT.Ground)
+	Ground.surface(-48, -40, H, 0, 580, MAT.Ground)
+	Ground.surface(580, 660, H, -68, -60, MAT.Ground)
+end
+
+---------------------------------------------------------------- the four regions
+-- Which way the nearest path lies, for trees close enough to one to carry a lantern.
+local function toPath(pos: Vector3): Vector3?
+	if math.abs(pos.Z) < 42 and pos.X > -640 and pos.X < 520 then
+		return Vector3.new(0, 0, -math.sign(pos.Z))
+	elseif math.abs(pos.X) < 42 and pos.Z < 0 then
+		return Vector3.new(-math.sign(pos.X), 0, 0)
+	elseif math.abs(pos.X + 44) < 42 and pos.Z > 0 then
+		return Vector3.new(-math.sign(pos.X + 44), 0, 0)
+	end
+	return nil
+end
+
+-- A forest: great trees, then the undergrowth between them. Every third path-side tree has a lantern.
+local function forest(folder, rng: Random, x0, x1, z0, z1, trees: number, spacing: number, low: number, high: number)
+	local beside = 0
+	scatter(rng, x0, x1, z0, z1, trees, spacing, function(pos)
+		local hang = toPath(pos)
+		if hang then
+			beside += 1
+			if beside % 3 ~= 1 then
+				hang = nil
+			end
+		end
+		Scenery.greatTree(folder, pos, rng:NextNumber(low, high), rng, hang)
+	end)
+end
+
+local function undergrowth(folder, rng: Random, x0, x1, z0, z1, mushrooms: number, flowers: number, rocks: number, bushes: number)
+	scatter(rng, x0, x1, z0, z1, rocks, 5, function(pos)
+		Scenery.rock(folder, pos, rng:NextNumber(0.8, 2), rng)
+	end)
+	scatter(rng, x0, x1, z0, z1, mushrooms, 3, function(pos)
+		Scenery.mushrooms(folder, pos, rng)
+	end)
+	scatter(rng, x0, x1, z0, z1, bushes, 3, function(pos)
+		Scenery.bush(folder, pos, rng:NextNumber(0.7, 1.4), rng)
+	end)
+	scatter(rng, x0, x1, z0, z1, flowers, 2, function(pos)
+		Scenery.flowers(folder, pos, rng)
+	end)
+end
+
+-- Little glowing things drifting in the air, seen in clearings.
+local function drifters(folder, rng: Random, x0, x1, z0, z1, count: number, color: Color3, size: number)
+	for _ = 1, count do
+		local air = Kit.part(folder, { size = Vector3.new(30, 6, 30), pos = at(rng:NextNumber(x0, x1), 4, rng:NextNumber(z0, z1)), alpha = 1, collide = false, shadow = false })
+		air.CanQuery = false
+		local motes = Instance.new("ParticleEmitter")
+		motes.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+		motes.Color = ColorSequence.new(color)
+		motes.LightEmission = 1
+		motes.Size = NumberSequence.new(size)
+		motes.Lifetime = NumberRange.new(3, 6)
+		motes.Rate = 2
+		motes.Speed = NumberRange.new(0.4, 1.4)
+		motes.SpreadAngle = Vector2.new(180, 180)
+		motes.Shape = Enum.ParticleEmitterShape.Box
+		motes.Parent = air
+	end
+end
+
+-- Round stones along both banks of the stream.
+local function banks(folder, rng: Random)
+	for z = -250, 230, 14 do
+		local x = -248 + math.floor(math.sin(z / 55) * 4) * 4
+		for _, side in { -1, 1 } do
+			if math.abs(z) > 16 and rng:NextNumber() < 0.7 then
+				local bx = x + side * rng:NextNumber(9.5, 12)
+				local bz = z + rng:NextNumber(-5, 5)
+				-- Dry stones sit on the bank; the rest sit down in the stream bed.
+				local y = if Ground.level(bx, bz, H) then 0 else -2.4
+				Scenery.rock(folder, at(bx, y, bz), rng:NextNumber(0.5, 1.1), rng)
+				claim(bx, bz, 3)
+			end
+		end
+	end
+end
+
+local function rainwood(root: Instance, rng: Random)
+	local folder = group(root, "Rainwood")
+	banks(folder, rng)
+	-- A plank walk over the stream on the road
+	for i = -3, 3 do
+		Kit.part(folder, { size = Vector3.new(3.6, 0.4, 14), pos = at(-248 + i * 3.7, 0.15, 0), color = WOOD, mat = MAT.WoodPlanks })
+	end
+	for _, z in { -7, 7 } do
+		Scenery.fence(folder, at(-262, 0.2, z), at(-234, 0.2, z))
+	end
+	for _, x in { -222, -340, -540 } do
+		Scenery.lantern(folder, at(x, 0, 11), true)
+		claim(x, 11, 4)
+	end
+	forest(folder, rng, -742, -216, -262, 262, 190, 15, 0.8, 1.15)
+	undergrowth(folder, rng, -720, -216, -240, 240, 90, 170, 50, 60)
+	drifters(folder, rng, -620, -270, -200, 200, 18, C(130, 200, 255), 0.45)
+	drifters(folder, rng, -620, -270, -200, 200, 10, C(255, 230, 150), 0.25)
+end
+
+local function highlands(root: Instance, rng: Random)
+	local folder = group(root, "Highlands")
+	-- Old survey posts, each with a torn guild flag
+	for _, v in { { -150, -240 }, { 180, -350 }, { -200, -560 }, { 160, -620 }, { -60, -330 } } do
+		local pos = at(v[1], heightAt(v[1], v[2]), v[2])
+		Kit.pillar(folder, pos + Vector3.new(0, 5, 0), 10, 0.6, DARK, MAT.Wood)
+		Kit.part(folder, { size = Vector3.new(3.4, 2, 0.15), pos = pos + Vector3.new(1.9, 8.8, 0), color = C(120, 40, 60), mat = MAT.Fabric, collide = false })
+		Kit.part(folder, { size = Vector3.new(3, 1.2, 3), pos = pos + Vector3.new(0, 0.6, 0), color = STONE, mat = MAT.Cobblestone })
+		claim(v[1], v[2], 6)
+	end
+	for _, z in { -200, -300, -460, -540 } do
+		Scenery.lantern(folder, at(12, heightAt(12, z), z), true)
+		claim(12, z, 4)
+	end
+	forest(folder, rng, -560, 500, -684, -178, 70, 19, 0.65, 0.95)
+	undergrowth(folder, rng, -520, 480, -670, -180, 20, 60, 70, 20)
+end
+
+local function gorge(root: Instance, rng: Random)
+	local folder = group(root, "Gorge")
+	-- Ruined watch arches along the old road
+	for _, x in { 260, 340, 440 } do
+		for _, z in { -88, -40 } do
+			Kit.part(folder, { size = Vector3.new(4, if x == 340 then 9 else 13, 4), pos = at(x, if x == 340 then 4.5 else 6.5, z), color = STONE, mat = MAT.Cobblestone })
+			claim(x, z, 6)
+		end
+		if x ~= 340 then
+			Kit.part(folder, { size = Vector3.new(4.6, 2.4, 53), pos = at(x, 14, -64), color = STONE, mat = MAT.Cobblestone })
+		end
+	end
+	for _, x in { 232, 300, 400, 470 } do
+		Scenery.lantern(folder, at(x, 0, 11), true)
+		claim(x, 11, 4)
+	end
+	forest(folder, rng, 214, 500, -292, 292, 60, 17, 0.75, 1)
+	undergrowth(folder, rng, 214, 505, -300, 300, 25, 60, 70, 25)
+end
+
+local function marsh(root: Instance, rng: Random)
+	local folder = group(root, "Marsh")
+	-- A boardwalk off the south road
+	for i = 0, 30 do
+		Kit.part(folder, { size = Vector3.new(3.4, 0.4, 7), pos = at(-38 + i * 3.6, 0.15, 330), color = WOOD, mat = MAT.WoodPlanks })
+		claim(-38 + i * 3.6, 330, 6)
+	end
+	for _, z in { 210, 280, 380, 480, 560 } do
+		Scenery.lantern(folder, at(-57, 0, z), true)
+		claim(-57, z, 4)
+	end
+	-- Willows: a bent trunk under a drooping crown
+	scatter(rng, -440, 440, 190, 660, 55, 12, function(pos)
+		local lean = rng:NextNumber(-0.18, 0.18)
+		Kit.part(folder, { size = Vector3.new(1.6, 9.4, 1.6), cf = CFrame.new(pos + Vector3.new(0, 4.4, 0)) * CFrame.Angles(0, 0, lean), color = C(92, 74, 58), mat = MAT.Wood })
+		local top = pos + Vector3.new(-math.sin(lean) * 9, 10, 0)
+		local green = C(104 + rng:NextInteger(0, 24), 142, 88)
+		for _, o in { Vector3.new(0, 0, 0), Vector3.new(3, -1.4, 1), Vector3.new(-3, -1.6, -1), Vector3.new(0.5, -1.8, 3), Vector3.new(-0.5, -1.2, -3) } do
+			local leaves = Kit.part(folder, { shape = Enum.PartType.Ball, size = Vector3.one * rng:NextNumber(4.5, 6.5), pos = top + o, color = green, mat = MAT.Grass, collide = false })
+			leaves:AddTag("Foliage")
+		end
+		for i = 1, 4 do
+			local a = i * 1.57 + lean
+			Kit.part(folder, { size = Vector3.new(0.35, 5.5, 0.35), pos = top + Vector3.new(math.cos(a) * 4.4, -4, math.sin(a) * 4.4), color = green, mat = MAT.Grass, collide = false, shadow = false })
+		end
+	end)
+	-- Reeds may stand in the shallows, so they skip the dry-ground test.
+	local reeds, tries = 0, 0
+	while reeds < 110 and tries < 600 do
+		tries += 1
+		local x, z = rng:NextNumber(-420, 400), rng:NextNumber(190, 650)
+		if clearSpot(x, z) and roomFor(x, z, 2) and Ground.standable(x, z, H) then
+			reeds += 1
+			claim(x, z, 2)
+			local pos = at(x, -0.3, z)
+			for _ = 1, 3 do
+				local h = rng:NextNumber(2, 4.2)
+				local offset = Vector3.new(rng:NextNumber(-1.2, 1.2), 0, rng:NextNumber(-1.2, 1.2))
+				Kit.part(folder, { size = Vector3.new(0.18, h, 0.18), pos = pos + offset + Vector3.new(0, h / 2, 0), color = C(146, 156, 86), mat = MAT.Grass, collide = false, shadow = false })
+				Kit.part(folder, { size = Vector3.new(0.36, 0.9, 0.36), pos = pos + offset + Vector3.new(0, h, 0), color = C(112, 76, 50), mat = MAT.Fabric, collide = false, shadow = false })
+			end
+		end
+	end
+	undergrowth(folder, rng, -430, 420, 180, 650, 30, 90, 30, 30)
+	drifters(folder, rng, -380, 360, 190, 640, 26, C(220, 255, 150), 0.3)
+end
+
+-- Woods in the corners between the regions, so nowhere feels like an empty field.
+local function corners(root: Instance, rng: Random)
+	local folder = group(root, "Woods")
+	for _, box in { { -740, -440, -640, -274 }, { 280, 500, -640, -312 }, { -740, -440, 274, 640 }, { 440, 500, 312, 640 }, { -430, -220, -372, -268 }, { -430, -220, 268, 420 } } do
+		forest(folder, rng, box[1], box[2], box[3], box[4], math.floor((box[2] - box[1]) * (box[4] - box[3]) / 2800), 18, 0.8, 1.1)
+	end
+	forest(folder, rng, 604, 740, -640, 640, 46, 20, 0.7, 1)
+end
+
+---------------------------------------------------------------- landmarks
+-- The great lanterns start dark. Each player's screen lights the ones they have relit.
+local function greatLantern(root: Instance, id: string, info): Model
+	local model = Instance.new("Model")
+	model.Name = "GreatLantern_" .. id
+	local base = info.position
+	Kit.pillar(model, base + Vector3.new(0, 0.6, 0), 1.2, 14, STONE, MAT.Cobblestone)
+	Kit.pillar(model, base + Vector3.new(0, 1.6, 0), 1, 9, STONE, MAT.Slate)
+	Kit.pillar(model, base + Vector3.new(0, 7, 0), 10, 2.2, DARK, MAT.Wood)
+	for _, x in { -2.6, 2.6 } do
+		for _, z in { -2.6, 2.6 } do
+			Kit.part(model, { size = Vector3.new(0.5, 6.4, 0.5), pos = base + Vector3.new(x, 15.2, z), color = DARK, mat = MAT.Metal })
+		end
+	end
+	Kit.part(model, { size = Vector3.new(6.4, 0.6, 6.4), pos = base + Vector3.new(0, 12, 0), color = DARK, mat = MAT.Metal })
+	Kit.part(model, { size = Vector3.new(7.2, 0.8, 7.2), pos = base + Vector3.new(0, 18.6, 0), color = DARK, mat = MAT.Slate })
+	Kit.part(model, { size = Vector3.new(4, 1.4, 4), pos = base + Vector3.new(0, 19.6, 0), color = DARK, mat = MAT.Slate })
+	local glass = Kit.part(model, { name = "Glass", size = Vector3.new(4, 5.4, 4), pos = base + Vector3.new(0, 15.1, 0), color = C(74, 80, 104), mat = MAT.Glass, alpha = 0.25, collide = false })
+	local light = Kit.light(glass, C(255, 190, 100), 60, 2.4)
+	light.Enabled = false
+	glass:SetAttribute("Lantern", id)
+	CollectionService:AddTag(glass, "GreatLantern")
+	local plate = Kit.part(model, { size = Vector3.new(7, 1.6, 0.4), pos = base + Vector3.new(0, 4.4, -1.4), color = DARK, mat = MAT.Wood, collide = false })
+	Kit.sign(plate, string.upper(info.name), Enum.NormalId.Front)
+	model.Parent = root
+	return model
+end
+
+local function signposts(root: Instance)
+	local function post(position: Vector3, text: string, face: Vector3)
+		local cf = CFrame.lookAt(position, position + face)
+		Kit.pillar(root, position + Vector3.new(0, 3, 0), 6, 0.6, DARK, MAT.Wood)
+		local board = Kit.part(root, { size = Vector3.new(9, 1.8, 0.4), cf = cf * CFrame.new(0, 6, 0), color = WOOD, mat = MAT.WoodPlanks, collide = false })
+		Kit.sign(board, text, Enum.NormalId.Front)
+		Kit.sign(board, text, Enum.NormalId.Back)
+	end
+	local lo, hi = Layout.TownMin, Layout.TownMax
+	post(at(lo.X - 10, 0, -12), "RAINWOOD", Vector3.new(1, 0, 0))
+	post(at(hi.X + 10, 0, 12), "OLD BRIDGE GORGE", Vector3.new(-1, 0, 0))
+	post(at(13, 0, lo.Z - 12), "HIGHLANDS", Vector3.new(0, 0, 1))
+	post(at(-58, 0, hi.Z + 12), "LANTERN MARSH", Vector3.new(0, 0, -1))
+end
+
+-- Invisible walls, so nobody climbs out of the valley.
+local function walls(root: Instance)
+	local lo, hi = Layout.ValleyMin, Layout.ValleyMax
+	for _, v in {
+		{ Vector3.new(4, 300, hi.Z - lo.Z), at(lo.X, 100, 0) }, { Vector3.new(4, 300, hi.Z - lo.Z), at(hi.X, 100, 0) },
+		{ Vector3.new(hi.X - lo.X, 300, 4), at(0, 100, lo.Z) }, { Vector3.new(hi.X - lo.X, 300, 4), at(0, 100, hi.Z) },
+	} do
+		local wall = Kit.part(root, { name = "Boundary", size = v[1], pos = v[2], alpha = 1, shadow = false })
+		wall.CanQuery = false
+	end
+end
+
+-- Returns the great lantern models by id.
+function Valley.build(parent: Instance): { [string]: Model }
+	local rng = Random.new(2121) -- fixed seed: the same valley every time
+	table.clear(planted)
+	terrain(rng)
+	rainwood(parent, rng)
+	highlands(parent, rng)
+	gorge(parent, rng)
+	marsh(parent, rng)
+	corners(parent, rng)
+	signposts(parent)
+	walls(parent)
+	local lanterns = {}
+	for id, info in Layout.Lanterns do
+		lanterns[id] = greatLantern(parent, id, info)
+	end
+	return lanterns
+end
+
+return Valley

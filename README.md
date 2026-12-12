@@ -7,10 +7,17 @@ from parts, so everything is in this repo. See `docs/TESTING.md` for what has be
 | Want to change | File |
 |---|---|
 | Creature and character models, animation | `src/client/Visuals/Rigs.luau`, `src/client/Controllers/ActorController.luau` |
-| Town, areas, lighting | `src/server/Services/WorldService.luau`, `src/server/World/` |
+| Town | `src/server/World/Town.luau` |
+| The four regions around town | `src/server/World/Valley.luau` |
+| Player cottages and furniture | `src/server/World/Plots.luau` |
+| Walk-in guild hall | `src/server/World/Guild.luau` |
+| Pets | `src/server/Services/Spirits.luau`, `src/shared/Config/Spirits.luau` |
+| Roaming enemies, gathering, Lantern Night | `src/server/Services/Wilds.luau` |
+| Mission areas | `src/server/World/Arenas.luau` |
+| Lighting, spawns, travel | `src/server/Services/WorldService.luau` |
 | Story steps and dialogue | `src/server/Contracts/` |
 | Numbers (damage, health, rewards, prices) | `src/shared/Config/` |
-| HUD | `src/client/Controllers/UIController.luau` |
+| HUD | `src/client/Controllers/UIController.luau`, `src/client/UI/` |
 
 ## Structure
 ```

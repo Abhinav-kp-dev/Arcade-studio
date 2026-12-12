@@ -85,6 +85,7 @@ function Actors.spawn(kind: string, position: Vector3, options: { [string]: any 
 	root:SetAttribute("Stagger", 0)
 	root:SetAttribute("MaxStagger", cfg.StaggerMax)
 	root:SetAttribute("DisplayName", cfg.Name)
+	root:SetAttribute("RunId", options.runId)
 	root.Parent = World.Actors
 
 	local actor = {
@@ -92,6 +93,7 @@ function Actors.spawn(kind: string, position: Vector3, options: { [string]: any 
 		alive = true, passive = false, state = "idle", stateEnd = 0, nextAttack = now() + 1.2,
 		bounds = options.bounds, targets = options.targets, home = position,
 		phase = 1, pattern = 0, staggerCount = 0, onDeath = options.onDeath, attack = nil,
+		wild = options.wild == true, aggro = options.aggro or cfg.Aggro, hitters = {},
 	}
 	active[actor] = true
 	return actor
@@ -119,10 +121,24 @@ local function livingTargets(actor)
 	return list
 end
 
+-- A practice target in the training yard. It never moves or attacks.
+function Actors.dummy(position: Vector3)
+	local root = makeRoot("dummy", position)
+	root:SetAttribute("DisplayName", "Training dummy")
+	root.CFrame = CFrame.lookAt(position, position + Vector3.new(0, 0, 1))
+	root.Parent = World.Actors
+	active[{ kind = "dummy", root = root, alive = true, passive = true, state = "idle", stateEnd = 0 }] = true
+end
+
 -- Called by Combat after server validation.
-function Actors.damage(actor, amount: number, stagger: number)
-	if not actor.alive or actor.passive then
+function Actors.damage(actor, amount: number, stagger: number, by: Player?)
+	if not actor.alive or (actor.passive and actor.kind ~= "dummy") then
 		return 0
+	end
+	-- Practice dummies take hits forever.
+	if actor.kind == "dummy" then
+		actor.root:SetAttribute("HitAt", now())
+		return math.floor(amount)
 	end
 	if actor.state == "staggered" then
 		amount *= 1.5
@@ -132,6 +148,9 @@ function Actors.damage(actor, amount: number, stagger: number)
 	end
 	amount = math.floor(amount)
 	local floor = if actor.kind == "orin" then 1 else 0
+	if by and actor.hitters then
+		actor.hitters[by] = true
+	end
 	actor.health = math.max(floor, actor.health - amount)
 	actor.root:SetAttribute("Health", actor.health)
 	actor.root:SetAttribute("HitAt", now())
@@ -255,6 +274,9 @@ local function startAttack(actor, target)
 end
 
 local function step(actor, dt: number)
+	if actor.kind == "dummy" then
+		return
+	end
 	local t = now()
 	if actor.state == "windup" then
 		if t >= actor.stateEnd then
@@ -277,7 +299,7 @@ local function step(actor, dt: number)
 		return
 	end
 
-	local best, bestDist = nil, actor.cfg.Aggro
+	local best, bestDist = nil, actor.aggro
 	for _, target in livingTargets(actor) do
 		local dist = flat(target.position - actor.root.Position).Magnitude
 		if dist < bestDist then

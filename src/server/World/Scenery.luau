@@ -1,5 +1,6 @@
 -- Low-poly props: trees, rocks, houses, lamps, lanterns, fences.
 local Kit = require(script.Parent.Kit)
+local Models = require(script.Parent.Models)
 
 local Scenery = {}
 
@@ -8,34 +9,136 @@ local DARKWOOD = Color3.fromRGB(70, 48, 36)
 local STONE = Color3.fromRGB(122, 122, 134)
 local WARM = Color3.fromRGB(255, 186, 96)
 
-function Scenery.pine(parent, pos: Vector3, scale: number, rng: Random)
-	local green = Color3.fromRGB(38 + rng:NextInteger(0, 18), 84 + rng:NextInteger(0, 26), 68)
-	Kit.pillar(parent, pos + Vector3.new(0, 2 * scale, 0), 4 * scale, 1.2 * scale, DARKWOOD, Enum.Material.Wood)
-	local turn = rng:NextNumber(0, 6)
-	for i = 0, 3 do
-		local w = (7 - i * 1.6) * scale
-		local leaves = Kit.part(parent, {
-			size = Vector3.new(w, 1.9 * scale, w),
-			cf = CFrame.new(pos + Vector3.new(0, (4 + i * 1.8) * scale, 0)) * CFrame.Angles(0, turn + i * 0.6, 0),
-			color = green:Lerp(Color3.fromRGB(120, 160, 130), i * 0.08),
-			mat = Enum.Material.Grass,
-			collide = false,
-		})
-		leaves:AddTag("Foliage")
+-- An invisible box, so buildings and trunks stay solid without expensive mesh collision.
+local function solid(parent, cf: CFrame, size: Vector3)
+	local part = Kit.part(parent, { name = "Solid", size = size, cf = cf, alpha = 1, shadow = false })
+	part.CanQuery = false
+	return part
+end
+Scenery.solid = solid
+
+-- A collision box fitted to what a model actually looks like. `width` trims overhangs.
+local function solidFor(parent, model: Model, width: number?)
+	local cf, size = model:GetBoundingBox()
+	return solid(parent, cf, Vector3.new(size.X * (width or 0.85), size.Y, size.Z * (width or 0.85)))
+end
+Scenery.solidFor = solidFor
+
+local function turned(pos: Vector3, rng: Random): CFrame
+	return CFrame.new(pos) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0)
+end
+
+-- Places a mesh prop if it loaded. Leaves are tagged so they fade when they block the camera.
+function Scenery.prop(parent, name: string, cf: CFrame, scale: number?, foliage: boolean?): Model?
+	local model = Models.place(parent, name, cf, scale)
+	if model and foliage then
+		for _, part in model:GetChildren() do
+			part:AddTag("Foliage")
+			part.CanQuery = true -- so the camera can find it and fade it
+		end
+	end
+	return model
+end
+
+-- A part squashed into an ellipsoid: mushroom caps, petals, moss.
+local function blob(parent, size: Vector3, position: Vector3, color: Color3, material: Enum.Material?): Part
+	local part = Kit.part(parent, { size = size, pos = position, color = color, mat = material, collide = false, shadow = false })
+	part.CanQuery = false
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = part
+	return part
+end
+Scenery.blob = blob
+
+-- A lantern hanging on a cord. Used sparingly, on a few trees beside the paths.
+function Scenery.hangingLantern(parent, top: Vector3, drop: number)
+	Kit.part(parent, { size = Vector3.new(0.14, drop, 0.14), pos = top - Vector3.new(0, drop / 2, 0), color = Color3.fromRGB(150, 118, 70), mat = Enum.Material.Fabric, collide = false, shadow = false })
+	local at = top - Vector3.new(0, drop + 0.9, 0)
+	local glass = Kit.part(parent, { size = Vector3.new(1.3, 1.6, 1.3), pos = at, color = Color3.fromRGB(255, 190, 100), mat = Enum.Material.Neon, collide = false, shadow = false })
+	for _, y in { 0.95, -0.95 } do
+		Kit.part(parent, { size = Vector3.new(1.8, 0.3, 1.8), pos = at + Vector3.new(0, y, 0), color = DARKWOOD, mat = Enum.Material.Metal, collide = false, shadow = false })
+	end
+	for _, x in { -0.7, 0.7 } do
+		for _, z in { -0.7, 0.7 } do
+			Kit.part(parent, { size = Vector3.new(0.14, 1.7, 0.14), pos = at + Vector3.new(x, 0, z), color = DARKWOOD, mat = Enum.Material.Metal, collide = false, shadow = false })
+		end
+	end
+	Kit.light(glass, WARM, 18, 1.1)
+end
+
+-- The great forest tree: a thick mossy trunk and a broad crown high enough to walk under.
+-- `hang` is a direction to hang a lantern toward, for the trees that carry one.
+function Scenery.greatTree(parent, pos: Vector3, scale: number, rng: Random, hang: Vector3?)
+	local kind = if rng:NextNumber() < 0.55 then "greatoak" else "greatoak2"
+	local model = Scenery.prop(parent, kind, turned(pos - Vector3.new(0, 0.4, 0), rng), scale)
+	local canopyFloor = 12 * scale
+	if model then
+		for _, part in model:GetChildren() do
+			if part.Name == "canopy" then
+				part:AddTag("Foliage")
+				part.CanQuery = true -- so the camera can find it and fade it
+			end
+		end
+	else
+		Kit.pillar(parent, pos + Vector3.new(0, 7 * scale, 0), 14 * scale, 3.4 * scale, WOOD, Enum.Material.Wood)
+		local green = Color3.fromRGB(92 + rng:NextInteger(0, 30), 146, 60)
+		for _, o in { Vector3.new(0, 20, 0), Vector3.new(8, 16, 2), Vector3.new(-8, 17, -2), Vector3.new(1, 16, 8), Vector3.new(-2, 17, -8) } do
+			local leaves = blob(parent, Vector3.new(16, 9, 16) * scale, pos + o * scale, green, Enum.Material.Grass)
+			leaves:AddTag("Foliage")
+		end
+	end
+	solid(parent, CFrame.new(pos + Vector3.new(0, 5 * scale, 0)), Vector3.new(5 * scale, 10 * scale, 5 * scale))
+	if hang and hang.Magnitude > 0 then
+		local side = hang.Unit * 8 * scale
+		Scenery.hangingLantern(parent, pos + side + Vector3.new(0, canopyFloor + 1, 0), math.max(2, canopyFloor - 8))
 	end
 end
 
+-- Older callers ask for pines and round trees; both are great trees now.
+function Scenery.pine(parent, pos: Vector3, scale: number, rng: Random)
+	Scenery.greatTree(parent, pos, scale * 0.75, rng)
+end
+
 function Scenery.roundTree(parent, pos: Vector3, scale: number, rng: Random)
-	Kit.pillar(parent, pos + Vector3.new(0, 3 * scale, 0), 6 * scale, 1.4 * scale, WOOD, Enum.Material.Wood)
-	local base = Color3.fromRGB(70 + rng:NextInteger(0, 30), 122, 66)
-	for _, o in { Vector3.new(0, 8, 0), Vector3.new(2.2, 6.8, 0.6), Vector3.new(-2, 7, -1), Vector3.new(0.4, 7, 2.2) } do
-		local d = rng:NextNumber(3.6, 5.2) * scale
-		local leaves = Kit.part(parent, { shape = Enum.PartType.Ball, size = Vector3.new(d, d, d), pos = pos + o * scale, color = base, mat = Enum.Material.Grass, collide = false })
-		leaves:AddTag("Foliage")
+	Scenery.greatTree(parent, pos, scale * 0.75, rng)
+end
+
+function Scenery.mushrooms(parent, pos: Vector3, rng: Random)
+	if Scenery.prop(parent, "mushroom", turned(pos, rng), rng:NextNumber(0.8, 1.3)) then
+		return
+	end
+	for i = 1, 3 do
+		local s = rng:NextNumber(0.7, 1.3) * (if i == 1 then 1.3 else 0.8)
+		local at = pos + Vector3.new(rng:NextNumber(-1.1, 1.1), 0, rng:NextNumber(-1.1, 1.1))
+		blob(parent, Vector3.new(0.45, 1.2, 0.45) * s, at + Vector3.new(0, 0.5 * s, 0), Color3.fromRGB(240, 228, 200))
+		blob(parent, Vector3.new(1.5, 0.85, 1.5) * s, at + Vector3.new(0, 1.15 * s, 0), Color3.fromRGB(206, 56, 46))
+		for _, o in { Vector3.new(0.35, 1.5, 0.2), Vector3.new(-0.3, 1.52, -0.25), Vector3.new(0.05, 1.58, -0.05) } do
+			blob(parent, Vector3.new(0.24, 0.14, 0.24) * s, at + o * s, Color3.fromRGB(255, 250, 236))
+		end
+	end
+end
+
+function Scenery.flowers(parent, pos: Vector3, rng: Random)
+	local petals = if rng:NextNumber() < 0.75 then Color3.fromRGB(250, 248, 238) else Color3.fromRGB(150, 190, 255)
+	for _ = 1, 4 do
+		local at = pos + Vector3.new(rng:NextNumber(-2, 2), 0, rng:NextNumber(-2, 2))
+		local h = rng:NextNumber(0.7, 1.3)
+		Kit.part(parent, { size = Vector3.new(0.1, h, 0.1), pos = at + Vector3.new(0, h / 2, 0), color = Color3.fromRGB(96, 140, 70), collide = false, shadow = false }).CanQuery = false
+		blob(parent, Vector3.new(0.62, 0.18, 0.62), at + Vector3.new(0, h, 0), petals)
+		blob(parent, Vector3.new(0.22, 0.16, 0.22), at + Vector3.new(0, h + 0.1, 0), Color3.fromRGB(255, 204, 70))
 	end
 end
 
 function Scenery.rock(parent, pos: Vector3, scale: number, rng: Random)
+	local mossy = rng:NextNumber() < 0.5
+	if Scenery.prop(parent, "rock", turned(pos - Vector3.new(0, 0.3 * scale, 0), rng), scale) then
+		solid(parent, CFrame.new(pos + Vector3.new(0, 1.4 * scale, 0)), Vector3.new(4.4, 2.8, 3.6) * scale)
+		if mossy then
+			blob(parent, Vector3.new(3.2, 0.9, 2.8) * scale, pos + Vector3.new(0, 2.75 * scale, 0), Color3.fromRGB(94, 128, 56), Enum.Material.Grass)
+		end
+		return
+	end
 	for i = 1, 3 do
 		local s = Vector3.new(rng:NextNumber(1.5, 3), rng:NextNumber(1, 2.4), rng:NextNumber(1.5, 3)) * scale
 		Kit.part(parent, {
@@ -97,7 +200,12 @@ function Scenery.fence(parent, a: Vector3, b: Vector3)
 end
 
 -- House facing -Z of cf, with a gabled roof and lit windows.
-function Scenery.house(parent, cf: CFrame, w: number, d: number, wall: Color3, roof: Color3)
+function Scenery.house(parent, cf: CFrame, w: number, d: number, wall: Color3, roof: Color3, style: string?, scale: number?)
+	local mesh = Scenery.prop(parent, style or "cottage", cf, scale)
+	if mesh then
+		solidFor(parent, mesh)
+		return
+	end
 	local function p(offset: Vector3, size: Vector3, color: Color3, mat: Enum.Material?)
 		return Kit.part(parent, { size = size, cf = cf * CFrame.new(offset), color = color, mat = mat })
 	end
@@ -124,7 +232,25 @@ function Scenery.house(parent, cf: CFrame, w: number, d: number, wall: Color3, r
 	p(Vector3.new(w * 0.28, 11, d * 0.2), Vector3.new(1.6, 4, 1.6), STONE, Enum.Material.Brick)
 end
 
+function Scenery.bush(parent, pos: Vector3, scale: number, rng: Random)
+	if not Scenery.prop(parent, "bush", turned(pos, rng), scale) then
+		Kit.part(parent, { shape = Enum.PartType.Ball, size = Vector3.one * 2.4 * scale, pos = pos + Vector3.new(0, scale, 0), color = Color3.fromRGB(76, 120, 68), mat = Enum.Material.Grass, collide = false })
+	end
+end
+
+function Scenery.barrel(parent, pos: Vector3, rng: Random)
+	if Scenery.prop(parent, "barrel", turned(pos, rng)) then
+		solid(parent, CFrame.new(pos + Vector3.new(0, 1.4, 0)), Vector3.new(2, 2.8, 2))
+	else
+		Kit.pillar(parent, pos + Vector3.new(0, 1.3, 0), 2.6, 2, Color3.fromRGB(128, 90, 56), Enum.Material.WoodPlanks)
+	end
+end
+
 function Scenery.crate(parent, pos: Vector3, rng: Random)
+	if Scenery.prop(parent, "crate", turned(pos, rng)) then
+		solid(parent, CFrame.new(pos + Vector3.new(0, 1.2, 0)), Vector3.new(2.3, 2.4, 2.3))
+		return
+	end
 	Kit.part(parent, { size = Vector3.new(2.2, 2.2, 2.2), cf = CFrame.new(pos + Vector3.new(0, 1.1, 0)) * CFrame.Angles(0, rng:NextNumber(0, 1.5), 0), color = Color3.fromRGB(150, 112, 70), mat = Enum.Material.WoodPlanks })
 end
 
