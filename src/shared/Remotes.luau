@@ -6,7 +6,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local NAMES = {
-	"Ping", -- example: client -> server
+	"Attack", -- client -> server
+	"SpiritCommand", -- client -> server
+	"MissionState", -- server -> client
 }
 
 local folder: Folder
