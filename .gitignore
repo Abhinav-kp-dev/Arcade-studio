@@ -1,0 +1,7 @@
+.DS_Store
+*.rbxl.lock
+*.rbxlx.lock
+Packages/
+ServerPackages/
+sourcemap.json
+.env
