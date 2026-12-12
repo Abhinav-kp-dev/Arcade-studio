@@ -1,7 +1,8 @@
 # Testing Chapter 1
 
 ## Run it
-`rojo serve`, then in Studio click **Connect** in the Rojo plugin and press Play.
+The shared place already has the scripts: open Lantern Oath and press Play.
+After changing code, run `rojo serve` and click **Connect** in the Rojo plugin first.
 
 ## Controls
 Click/F attack, Shift dodge, R Reed Step, T Ash Arc, Q Flicker, Z/X/C pings, hold E to interact.
@@ -22,6 +23,7 @@ so **difficulty, pacing and walking the routes by hand are not tested**.
 | Abandon mid-run, enemies removed, accept again | Pass |
 | Den: buy, place, menu, trophies, Nera lore | Pass |
 | Keys F, Shift, R, T, Q, Z raise no errors | Pass |
+| Walking (no teleport): log, stepping stones, ledge, town exits, both bridges | Pass after widening the stones |
 
 ## Not tested
 - [ ] Two or more players: parties, shared runs, health scaling, someone leaving mid-run

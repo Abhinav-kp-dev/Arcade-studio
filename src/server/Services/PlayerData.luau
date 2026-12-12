@@ -82,18 +82,26 @@ local function save(player: Player)
 	end
 	local snapshot = copy(entry.data)
 	snapshot.revision += 1
+	local wrote = false
 	local ok, err = pcall(function()
 		(store :: DataStore):UpdateAsync("u" .. player.UserId, function(old)
 			-- Another server saved something newer: keep theirs.
 			if old and (old.revision or 0) >= snapshot.revision then
+				wrote = false
 				return nil
 			end
+			wrote = true
 			return snapshot
 		end)
 	end)
-	if ok then
+	if ok and wrote then
 		entry.data.revision = snapshot.revision
 		entry.dirty = false
+	elseif ok then
+		-- The stored profile is newer than ours. Never write over it again this session.
+		entry.canSave = false
+		warn("[PlayerData] newer save found; saving disabled for this session")
+		PlayerData.push(player)
 	else
 		warn("[PlayerData] save failed:", err)
 	end

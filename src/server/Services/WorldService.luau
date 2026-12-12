@@ -225,8 +225,9 @@ local function buildRainTrail(root, rng: Random)
 	World.Log = segments(logs)
 
 	local stones = {}
-	for i, x in { -76.5, -83, -89.5, -96.5 } do
-		table.insert(stones, Kit.part(area, { name = "Stone", size = Vector3.new(6, 1.4, 7), pos = at(x, -0.7, if i % 2 == 0 then 8 else 5), color = C(140, 220, 230), mat = Enum.Material.Ice, alpha = 0.15 }))
+	-- Stones touch each other and both banks, centred on the path, so they can be walked.
+	for i, x in { -75, -81, -87, -93, -99 } do
+		table.insert(stones, Kit.part(area, { name = "Stone", size = Vector3.new(6.3, 1.4, 7), pos = at(x, -0.7, if i % 2 == 0 then 1 else -1), color = C(140, 220, 230), mat = Enum.Material.Ice, alpha = 0.15 }))
 	end
 	World.Stones = segments(stones)
 	World.Stones.hide()
@@ -439,13 +440,9 @@ local function setupSpawn(root)
 	end)
 end
 
-function World.start()
-	local old = Workspace:FindFirstChild("LanternOath")
-	if old then
-		old:Destroy()
-	end
+local function build(name: string): Folder
 	local folder = Instance.new("Folder")
-	folder.Name = "LanternOath"
+	folder.Name = name
 	local actors = Instance.new("Folder")
 	actors.Name = "Actors"
 	actors.Parent = folder
@@ -457,6 +454,27 @@ function World.start()
 	buildMarkerRoad(folder, rng)
 	buildOldBridge(folder, rng)
 	buildBackdrop(folder, rng)
+	return folder
+end
+
+-- Edit-mode preview only: the same geometry, without touching lighting, spawns or the Baseplate.
+function World.preview(): Folder
+	local folder = build("LanternOathPreview")
+	World.Stones.restore()
+	World.Ledge.restore()
+	World.OldBridge.restore()
+	folder.Parent = Workspace
+	return folder
+end
+
+function World.start()
+	for _, name in { "LanternOath", "LanternOathPreview" } do
+		local old = Workspace:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	local folder = build("LanternOath")
 	setupLighting()
 	setupSpawn(folder)
 	folder.Parent = Workspace
