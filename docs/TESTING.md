@@ -1,6 +1,6 @@
 # Manual test: Old Bridge prototype
 
-NOT yet played in Studio. Run these and write results at the bottom.
+Single-player cases were run in Studio; the two-player cases have not been. Write results at the bottom.
 
 Setup: `rojo serve`, connect the Rojo plugin in Studio, then Test tab -> Clients and Servers -> 2 Players -> Start.
 Controls: F = attack, Q = hold light, E = ProximityPrompt. Touch: on-screen buttons.
@@ -19,7 +19,10 @@ Controls: F = attack, Q = hold light, E = ProximityPrompt. Touch: on-screen butt
 - Press F far from the husk: nothing happens, husk HP unchanged.
 - Spam E on the board after step 5: no extra coin, Coin stays 50.
 - Player 1 leaves (or the Studio client closes) mid-run: Output shows no errors, the husk and Flicker disappear, the bridge hides again, Player 2 can accept the contract.
-- Player 1 dies mid-run: known gap, the run continues after respawn.
+- Player 1 dies or falls mid-run: the run continues after respawn at the guild.
+- Step into the ravine before lighting the lantern: you fall and respawn.
+
+The greybox is built 40 studs above the ground (`HEIGHT` in `PrototypeWorld.luau`). Art must use the same height.
 
 ## Known prototype limits
 - No saving. Coin and reputation reset on rejoin.
@@ -29,4 +32,9 @@ Controls: F = attack, Q = hold light, E = ProximityPrompt. Touch: on-screen butt
 ## Results
 | Date | Tester | Case | Result |
 |---|---|---|---|
-| | | | |
+| 2026-12-12 | Claude (Studio MCP, 1 player) | Happy path, F and Q keys, claim spam | Pass |
+| 2026-12-12 | Claude (Studio MCP) | Q before accept / before husk dead / too far / bad socket, F far away | Pass, all ignored |
+| 2026-12-12 | Claude (Studio MCP) | Baseplate filled the ravine | Failed, fixed by raising the world |
+| 2026-12-12 | Claude (Studio MCP) | Fall in ravine, die mid-run then finish | Pass |
+| | | Two players accepting at once, leaving mid-run | NOT RUN |
+| | | Touch buttons on a phone | NOT RUN |
