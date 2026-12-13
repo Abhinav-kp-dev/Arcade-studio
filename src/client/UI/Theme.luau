@@ -69,6 +69,32 @@ function Theme.panel(props: { [string]: any }): Frame
 	})
 end
 
+-- A faint shadow to set words on, with no box around them: darkest at the left, or in the
+-- middle when `centred`, fading to nothing.
+function Theme.shade(props: { [string]: any }, centred: boolean?): Frame
+	local radius = props.Radius
+	props.Radius = nil
+	props.BackgroundColor3 = Theme.Ink
+	props.BackgroundTransparency = 0
+	props.BorderSizePixel = 0
+	local keys = if centred
+		then { NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.22, 0.4), NumberSequenceKeypoint.new(0.78, 0.4), NumberSequenceKeypoint.new(1, 1) }
+		else { NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(0.55, 0.65), NumberSequenceKeypoint.new(1, 1) }
+	return make("Frame", props, {
+		Theme.corner(radius or 8),
+		make("UIGradient", { Transparency = NumberSequence.new(keys) }),
+	})
+end
+
+-- The dark see-through look of the round HUD buttons.
+function Theme.glass(button: GuiObject)
+	button.BackgroundColor3 = Theme.Ink
+	button.BackgroundTransparency = 0.45
+	button.BorderSizePixel = 0
+	Theme.corner().Parent = button
+	Theme.stroke(Theme.Cream, 1.5, 0.55).Parent = button
+end
+
 function Theme.text(props: { [string]: any }): TextLabel
 	props.BackgroundTransparency = 1
 	props.Font = props.Font or Theme.Body

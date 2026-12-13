@@ -141,7 +141,22 @@ teleports to step out of marks, so it dodges faster than a person can.
 | Parts in one dungeon: about 2,500 to 2,900 (was 600 to 850); lights 22 (was 17 to 19) | (measured) |
 | Parts in the world: about 60,200 (was 53,300) | (measured) |
 
+## Results for the hidden dungeons and maps (one player)
+
+| Check | Result |
+|---|---|
+| No road, boardwalk or ward wall leads to a dungeon; eye-level views from each approach do not show the door (the Crypt and Archive fronts still show from high above) | Pass |
+| A pathfinder walks to all three doors through the new woods, hills and water | Pass |
+| Maps: refused before the guild work, bought after, coin taken once, chart and clue open | Pass |
+| A door without its map stays shut; with it the party is let in (Crypt and Rootvault) | Pass |
+| Compass "?" points at the marked land and stops inside it | Pass |
+| The grant for LUCIFER_DEVIL699, applied to a test profile: rank C, supplies, every land open, given once; on joining, the deer Amber is at heel | Pass |
+| Parts in the world: about 59,800 | (measured) |
+
 ## Not tested
+- [ ] The friend's grant on their own account, and it surviving a rejoin (Studio cannot reach the save store)
+- [ ] A person finding a dungeon from the map and clue alone
+- [ ] A party member who holds no map walking in with the leader
 - [ ] Two players fishing: one spot each, and the "someone is fishing" message
 - [ ] The two new bosses' attacks watched live by a person (checked as posed stills and one fight)
 - [ ] The gardens and new dungeons on a phone, and their frame rate

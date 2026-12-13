@@ -10,6 +10,8 @@ meshes are uploaded from `tools/trees`). See `docs/TESTING.md` for what has been
 | Creature and character models, animation | `src/client/Visuals/Rigs.luau`, `src/client/Controllers/ActorController.luau` |
 | Dungeon monsters and bosses; the five pets | `src/client/Visuals/Monsters.luau`, `src/client/Visuals/Pets.luau` |
 | Lantern Gardens: the park, fishing and wish lanterns ([docs/GARDENS.md](docs/GARDENS.md)) | `src/server/World/Gardens.luau`, `src/shared/Config/Fishing.luau` |
+| One-off gifts to particular accounts (rank, coin, materials) | `src/server/Grants.luau` |
+| Dungeon maps: price, search circle and clue ([docs/DUNGEONS.md](docs/DUNGEONS.md)) | `src/shared/Config/Maps.luau` |
 | Ranks, what each needs, and which lands stay warded ([docs/DUNGEONS.md](docs/DUNGEONS.md)) | `src/shared/Config/Ranks.luau` |
 | Dungeon rewards and words; monster health, damage and attacks | `src/shared/Config/Contracts.luau`, `src/shared/Config/Balance.luau` |
 | Dungeon rooms; their doors out in the world | `src/server/World/Dungeons.luau`, `src/server/World/Landmarks.luau` |

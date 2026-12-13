@@ -127,6 +127,6 @@ return function(run)
 	run:claimAtBoard()
 	run:say({
 		{ "Surveyor Nera", "Our seal, on an erased road. Say nothing yet." },
-		{ "Captain Mira", "One thing stands between you and rank D: the Bellkeeper's Crypt, north, up in the Heights." },
+		{ "Captain Mira", "One thing stands between you and rank D: the Bellkeeper's Crypt. Nobody remembers the way. Odile has a map." },
 	})
 end

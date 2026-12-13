@@ -59,9 +59,6 @@ local Layout = {
 		archive = { position = at(0, 1.2, 962), facing = Vector3.new(0, 0, -1), label = "Drowned Lantern Archive" },
 		rootvault = { position = at(-700, 0, -192), facing = Vector3.new(1, 0, 0), label = "Rainwood Rootvault" },
 	},
-	-- The boardwalk from the south road out to the Drowned Archive.
-	Boardwalk = { { -44, 576 }, { -44, 690 }, { -8, 736 }, { -74, 792 }, { -52, 850 }, { 0, 884 }, { 0, 930 } },
-
 	-- The restored bridge to the far shore, visible and walkable once a player has unlocked it.
 	-- Overlaps both banks, so there is no seam to catch a foot on.
 	FarBridge = { from = at(514, 0, -64), to = at(586, 0, -64), width = 10 },
@@ -141,7 +138,7 @@ Layout.Lanterns = {
 	warden = { position = at(390, 0, 38), name = "Gorge lantern", region = "Old Bridge Gorge" },
 	marsh = { position = at(-56, 0, 400), name = "Marsh lantern", region = "Lantern Marsh" },
 	heights = { position = at(-42, 26, -868), name = "Belfry lantern", region = "Bellkeeper's Heights" },
-	waters = { position = at(46, 0, 776), name = "Archive lantern", region = "Drowned Archive" },
+	waters = { position = at(46, 0, 776), name = "Tidewater lantern", region = "Drowned Reach" },
 }
 
 -- Where a new recruit's lost spirit may be hiding, out in Rainwood.
@@ -255,9 +252,7 @@ function Layout.regionAt(position: Vector3): string
 	elseif z < -740 then
 		return "Bellkeeper's Heights"
 	elseif z > 720 then
-		return "Drowned Archive"
-	elseif x < -628 and z > -256 and z < -128 then
-		return "Rootvault Grove"
+		return "Drowned Reach"
 	elseif x >= Layout.Ravine[2] and math.abs(z) < 300 then
 		return "Far Shore"
 	elseif math.abs(x) <= Layout.TownMax.X + 10 and math.abs(z) <= Layout.TownMax.Z + 10 then

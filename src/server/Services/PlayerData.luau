@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.Config.GameConfig)
 local Den = require(Shared.Config.Den)
 local Remotes = require(Shared.Remotes)
+local Grants = require(script.Parent.Parent.Grants)
 
 local PlayerData = {}
 
@@ -30,6 +31,7 @@ local function default()
 		swords = { oath = true }, sword = "oath", vest = false, tonics = 0, treats = 0, bond = 0, owned = owned, den = {},
 		materials = {}, forging = "",
 		fish = {}, -- heaviest catch of each kind, by id
+		maps = {}, -- dungeon maps bought, by dungeon id
 	}
 end
 
@@ -79,7 +81,7 @@ function PlayerData.push(player: Player)
 		completed = data.completed, trophies = data.trophies, routes = data.routes,
 		spiritKind = data.spiritKind, spiritName = data.spiritName, lanterns = data.lanterns,
 		owned = data.owned, den = data.den, saving = entry.canSave,
-		materials = data.materials, forging = data.forging, passes = entry.passes, trial = entry.trial,
+		maps = data.maps, materials = data.materials, forging = data.forging, passes = entry.passes, trial = entry.trial,
 		swords = PlayerData.swords(player), sword = data.sword, vest = data.vest, tonics = data.tonics, treats = data.treats, bond = data.bond,
 	})
 	local stats = player:FindFirstChild("leaderstats")
@@ -193,6 +195,7 @@ local function setup(player: Player)
 	end
 	migrate(data, savedVersion)
 	data.version = 3
+	local granted = Grants.apply(player.UserId, data)
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -204,8 +207,11 @@ local function setup(player: Player)
 	coin.Parent = stats
 	stats.Parent = player
 
-	profiles[player] = { data = data, canSave = canSave, dirty = false, passes = {}, trial = nil }
+	profiles[player] = { data = data, canSave = canSave, dirty = granted, passes = {}, trial = nil }
 	PlayerData.push(player)
+	if granted then
+		task.spawn(save, player) -- keep a gift straight away, not at the next autosave
+	end
 	if not canSave then
 		Remotes.get("Fx"):FireClient(player, { kind = "toast", text = "Progress will not be saved this session." })
 	end

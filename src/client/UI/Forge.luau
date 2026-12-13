@@ -194,7 +194,7 @@ end
 
 ---------------------------------------------------------------- the order card
 function ForgeUI.tracker(column: Instance, layoutOrder: number)
-	local holder = panel({ Size = UDim2.fromOffset(250, 90), LayoutOrder = layoutOrder, Visible = false, Parent = column })
+	local holder = Theme.shade({ Size = UDim2.fromOffset(250, 90), LayoutOrder = layoutOrder, Visible = false, Parent = column })
 	card = {
 		holder = holder,
 		title = text({ Text = "", Font = Theme.Title, TextSize = 17, TextColor3 = Theme.Gold, TextXAlignment = Left, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false, Position = UDim2.fromOffset(12, 5), Size = UDim2.new(1, -20, 0, 20), Parent = holder }),

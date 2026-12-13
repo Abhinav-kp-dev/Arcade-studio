@@ -1,4 +1,8 @@
--- Server entry point: build the world, start the systems, then place the townsfolk.
+-- Server entry point: build the world, start the systems, place the townsfolk, then let players in.
+local Players = game:GetService("Players")
+-- Nobody gets a body until there is a valley to stand in (see WorldService.open).
+Players.CharacterAutoLoads = false
+
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -7,6 +11,9 @@ require(Shared.Remotes) -- create the RemoteEvents first
 
 local Services = script.Parent.Services
 local Contracts = script.Parent.Contracts
+
+local World = require(Services.WorldService)
+task.delay(30, World.open) -- whatever else goes wrong below, nobody is left waiting for ever
 
 -- Order matters: world and data first, Missions after the systems it wires together.
 for _, name in { "WorldService", "PlayerData", "Presence", "Actors", "Combat", "Spirits", "Parties", "Homes", "Journeys", "Wilds", "Shops", "Forge", "Fishing" } do
@@ -21,7 +28,6 @@ require(Services.Missions).start({
 	rootvault = require(Contracts.Dungeon),
 })
 
-local World = require(Services.WorldService)
 local Actors = require(Services.Actors)
 Actors.npc("Captain Mira", Layout.Mira, Vector3.new(0, 0, -1), "mira")
 Actors.npc("Rook", Layout.Rook, Vector3.new(-1, 0, 0), "rook")
@@ -35,4 +41,5 @@ for _, dummy in World.Dummies do
 end
 Actors.npc("Surveyor Nera", Layout.Nera, Vector3.new(0, 0, -1), "nera")
 
+World.open()
 print("[Lantern Oath] server started")

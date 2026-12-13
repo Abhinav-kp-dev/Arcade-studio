@@ -15,6 +15,10 @@ local C = Color3.fromRGB
 local WOOD, DARK, STONE = C(128, 92, 60), C(70, 48, 36), C(132, 130, 140)
 local MAT = Enum.Material
 
+-- The roads stop where their own region does. Nothing leads to a dungeon: see Config/Maps.
+local NORTH_END = -836 -- just over the top of the Heights ramp
+local SOUTH_END = 420 -- just past the marsh lantern
+
 local function group(root: Instance, name: string): Folder
 	local folder = Instance.new("Folder")
 	folder.Name = name
@@ -34,7 +38,7 @@ local function clearSpot(x: number, z: number): boolean
 	end
 	-- the four roads
 	if (math.abs(z) < 14 and x > -640 and x < 520) or (math.abs(z + 64) < 12 and x > 0 and x < 520)
-		or (math.abs(x) < 14 and z < 0) or (math.abs(x + 44) < 12 and z > 0 and z < 580) then
+		or (math.abs(x) < 14 and z < 0 and z > NORTH_END) or (math.abs(x + 44) < 12 and z > 0 and z < SOUTH_END) then
 		return false
 	end
 	if x > Layout.Ravine[1] - 14 and x < Layout.Ravine[2] + 10 then
@@ -50,20 +54,11 @@ local function clearSpot(x: number, z: number): boolean
 			return false
 		end
 	end
-	-- the dungeon doors and the ways to them
-	if (math.abs(x) < 46 and z < -900 and z > -1040) -- the crypt steps
-		or (math.abs(x) < 54 and z > 920 and z < 1030) -- the archive landing
-		or (x < -628 and z > -262 and z < -122) -- the rootvault grove
-		or (math.abs(x + 640) < 10 and z > -192 and z < 0) then
+	-- only the ground each dungeon door stands on; the woods come right up to it
+	if (math.abs(x) < 46 and z < -925 and z > -1040) -- the crypt stairs
+		or (math.abs(x) < 54 and z > 916 and z < 1030) -- the archive landing
+		or (x < -686 and x > -780 and z > -240 and z < -144) then -- the rootvault door
 		return false
-	end
-	local walk = Layout.Boardwalk
-	for i = 1, #walk - 1 do
-		local a, b = Vector2.new(walk[i][1], walk[i][2]), Vector2.new(walk[i + 1][1], walk[i + 1][2])
-		local k = math.clamp((Vector2.new(x, z) - a):Dot(b - a) / (b - a):Dot(b - a), 0, 1)
-		if (Vector2.new(x, z) - a:Lerp(b, k)).Magnitude < 12 then
-			return false
-		end
 	end
 	for _, camp in Layout.Camps do
 		if math.abs(x - camp[1]) < 20 and math.abs(z - camp[2]) < 20 then
@@ -269,9 +264,148 @@ local function terrain(rng: Random)
 	Ground.surface(-8, 8, H, t.rampSouth, 0, MAT.Ground)
 	Ground.surface(-8, 8, H + t.height, u.rampSouth, t.south, MAT.Ground)
 	Ground.ramp(-8, 8, H + t.height, H + u.height, u.rampSouth, u.south, MAT.Ground)
-	Ground.surface(-8, 8, H + u.height, -932, u.south, MAT.Ground)
-	Ground.surface(-48, -40, H, 0, 580, MAT.Ground)
+	Ground.surface(-8, 8, H + u.height, NORTH_END, u.south, MAT.Ground)
+	Ground.surface(-48, -40, H, 0, SOUTH_END, MAT.Ground)
 	Ground.surface(580, 660, H, -68, -60, MAT.Ground)
+end
+
+---------------------------------------------------------------- little mountains and big rocks
+-- Hills that hide the dungeon doors from whoever arrives: {x, z, radius}.
+local SCREENS = {
+	{ 4, -880, 16 }, { -54, -916, 14 }, { 56, -902, 14 }, { -82, -858, 11 }, { 86, -852, 12 }, -- the crypt
+	{ -644, -188, 15 }, { -664, -138, 12 }, { -662, -246, 12 }, { -618, -222, 10 }, -- the rootvault
+	{ 2, 878, 15 }, { -58, 908, 13 }, { 58, 904, 13 }, -- the archive
+}
+
+-- {west, east, north, south, little mountains, boulder clusters}
+local WILDS = {
+	{ -860, -270, -268, 268, 9, 16 }, { -225, -205, -268, 268, 0, 2 }, -- Rainwood
+	{ -560, 520, -720, -180, 8, 16 }, -- highlands
+	{ 214, 500, -296, 296, 3, 9 }, -- gorge
+	{ -500, 500, 300, 680, 4, 10 }, -- marsh
+	{ -500, 500, 730, 1070, 4, 8 }, -- drowned lands
+	{ -215, 215, -1080, -840, 2, 8 }, -- the Heights
+	{ -868, -740, -1040, 1040, 5, 10 }, { 740, 868, -1040, 1040, 5, 10 }, { -740, -250, -700, -280, 3, 6 }, { -740, -250, 280, 700, 3, 6 },
+}
+
+-- Places people or things stand, and how much room each wants from a hill.
+local function crowded(x: number, z: number, r: number): boolean
+	local function near(px: number, pz: number, want: number): boolean
+		return (x - px) ^ 2 + (z - pz) ^ 2 < (r + want) ^ 2
+	end
+	for _, camp in Layout.Camps do
+		if near(camp[1], camp[2], 26) then
+			return true
+		end
+	end
+	for _, item in Layout.Gather do
+		if near(item[1], item[2], 8) then
+			return true
+		end
+	end
+	for _, p in Layout.LostSpirits do
+		if near(p.X, p.Z, 14) then
+			return true
+		end
+	end
+	for _, lantern in Layout.Lanterns do
+		if near(lantern.position.X, lantern.position.Z, 22) then
+			return true
+		end
+	end
+	for _, gate in Layout.Gates do
+		if near(gate.position.X, gate.position.Z, 36) then
+			return true
+		end
+	end
+	for _, front in Layout.NightFronts do
+		if near(front.position.X, front.position.Z, 60) then
+			return true
+		end
+	end
+	-- the stream, the marsh plank walk and the ruined arches along the gorge road
+	return (math.abs(x + 248) < r + 18 and math.abs(z) < 280)
+		or (x > -50 - r and x < 80 + r and math.abs(z - 330) < r + 8)
+		or (x > 250 - r and x < 450 + r and math.abs(z + 64) < r + 30)
+end
+
+-- Open, level, unclaimed ground for something `r` studs across.
+local function roomy(x: number, z: number, r: number): boolean
+	if not clearSpot(x, z) or crowded(x, z, r) or not roomFor(x, z, r) then
+		return false
+	end
+	for i = 0, 7 do
+		local a = i * math.pi / 4
+		local px, pz = x + math.cos(a) * (r + 3), z + math.sin(a) * (r + 3)
+		if not clearSpot(px, pz) or heightAt(px, pz) ~= heightAt(x, z) then
+			return false
+		end
+	end
+	return true
+end
+
+-- One great rock: a few tilted blocks of stone terrain run together, so it has flat faces and edges.
+local function outcrop(rng: Random, x: number, z: number, size: number)
+	local y = heightAt(x, z)
+	local material = if rng:NextNumber() < 0.7 then MAT.Rock else MAT.Slate
+	for i = 1, 3 do
+		local s = size * (if i == 1 then 1 else rng:NextNumber(0.45, 0.7))
+		local off = if i == 1 then Vector3.zero else Vector3.new(rng:NextNumber(-0.6, 0.6), rng:NextNumber(-0.2, 0.15), rng:NextNumber(-0.6, 0.6)) * size
+		local cf = CFrame.new(at(x, y - 2 + size * 0.2, z) + off)
+			* CFrame.Angles(rng:NextNumber(-0.45, 0.45), rng:NextNumber(0, math.pi), rng:NextNumber(-0.45, 0.45))
+		workspace.Terrain:FillBlock(cf, Vector3.new(s, s * rng:NextNumber(0.7, 1.15), s * rng:NextNumber(0.6, 0.95)), material)
+	end
+end
+
+local function hill(rng: Random, x: number, z: number, r: number)
+	local y = heightAt(x, z)
+	Ground.mountain(at(x, y - 2 - r * 0.35, z), r, rng)
+	claim(x, z, r * 1.25)
+	-- bare crags round its foot
+	for _ = 1, 3 do
+		local a = rng:NextNumber(0, math.pi * 2)
+		outcrop(rng, x + math.cos(a) * r * 0.9, z + math.sin(a) * r * 0.9, rng:NextNumber(5, 8))
+	end
+end
+
+local function boulders(folder: Instance, rng: Random, x: number, z: number)
+	local size = rng:NextNumber(10, 17)
+	outcrop(rng, x, z, size)
+	-- loose stones that have broken off it
+	for _ = 1, rng:NextInteger(1, 3) do
+		local a = rng:NextNumber(0, math.pi * 2)
+		local px, pz = x + math.cos(a) * size * 0.95, z + math.sin(a) * size * 0.95
+		Scenery.rock(folder, at(px, heightAt(px, pz) - 0.3, pz), rng:NextNumber(0.6, 1.3), rng)
+	end
+	claim(x, z, size)
+end
+
+local function crags(root: Instance)
+	local folder = group(root, "Crags")
+	local rng = Random.new(5252)
+	for _, v in SCREENS do
+		hill(rng, v[1], v[2], v[3])
+	end
+	for _, w in WILDS do
+		local placed, tries = 0, 0
+		while placed < w[5] and tries < 300 do
+			tries += 1
+			local x, z, r = rng:NextNumber(w[1], w[2]), rng:NextNumber(w[3], w[4]), rng:NextNumber(10, 18)
+			if roomy(x, z, r * 1.25) then
+				hill(rng, x, z, r)
+				placed += 1
+			end
+		end
+		placed, tries = 0, 0
+		while placed < w[6] and tries < 300 do
+			tries += 1
+			local x, z = rng:NextNumber(w[1], w[2]), rng:NextNumber(w[3], w[4])
+			if roomy(x, z, 14) then
+				boulders(folder, rng, x, z)
+				placed += 1
+			end
+		end
+	end
 end
 
 ---------------------------------------------------------------- the four regions
@@ -279,9 +413,9 @@ end
 local function toPath(pos: Vector3): Vector3?
 	if math.abs(pos.Z) < 42 and pos.X > -640 and pos.X < 520 then
 		return Vector3.new(0, 0, -math.sign(pos.Z))
-	elseif math.abs(pos.X) < 42 and pos.Z < 0 then
+	elseif math.abs(pos.X) < 42 and pos.Z < 0 and pos.Z > NORTH_END then
 		return Vector3.new(-math.sign(pos.X), 0, 0)
-	elseif math.abs(pos.X + 44) < 42 and pos.Z > 0 then
+	elseif math.abs(pos.X + 44) < 42 and pos.Z > 0 and pos.Z < SOUTH_END then
 		return Vector3.new(-math.sign(pos.X + 44), 0, 0)
 	end
 	return nil
@@ -448,6 +582,31 @@ local function gorge(root: Instance, rng: Random)
 	ferns(folder, rng, 214, 505, -296, 296, 220)
 end
 
+-- A willow: a bent trunk under a drooping crown.
+local function willow(folder: Instance, rng: Random, pos: Vector3, red: number, blue: number)
+	local lean = rng:NextNumber(-0.18, 0.18)
+	Kit.part(folder, { size = Vector3.new(1.7, 9.8, 1.7), cf = CFrame.new(pos + Vector3.new(0, 4.5, 0)) * CFrame.Angles(0, 0, lean), color = C(92, 74, 58), mat = MAT.Wood })
+	local top = pos + Vector3.new(-math.sin(lean) * 9.4, 10.3, 0)
+	local green = C(red + rng:NextInteger(0, 24), 140, blue)
+	for _, o in { Vector3.new(0, 0, 0), Vector3.new(3, -1.4, 1), Vector3.new(-3, -1.6, -1), Vector3.new(0.5, -1.8, 3), Vector3.new(-0.5, -1.2, -3) } do
+		local leaves = Kit.part(folder, { shape = Enum.PartType.Ball, size = Vector3.one * rng:NextNumber(4.5, 6.5), pos = top + o, color = green, mat = MAT.Grass, collide = false })
+		leaves:AddTag("Foliage")
+	end
+	for i = 1, 4 do
+		local a = i * 1.57 + lean
+		Kit.part(folder, { size = Vector3.new(0.35, 5.5, 0.35), pos = top + Vector3.new(math.cos(a) * 4.4, -4, math.sin(a) * 4.4), color = green, mat = MAT.Grass, collide = false, shadow = false })
+	end
+end
+
+local function reedClump(folder: Instance, rng: Random, pos: Vector3)
+	for _ = 1, 3 do
+		local h = rng:NextNumber(2, 4.2)
+		local offset = Vector3.new(rng:NextNumber(-1.2, 1.2), 0, rng:NextNumber(-1.2, 1.2))
+		Kit.part(folder, { size = Vector3.new(0.18, h, 0.18), pos = pos + offset + Vector3.new(0, h / 2, 0), color = C(146, 156, 86), mat = MAT.Grass, collide = false, shadow = false })
+		Kit.part(folder, { size = Vector3.new(0.36, 0.9, 0.36), pos = pos + offset + Vector3.new(0, h, 0), color = C(112, 76, 50), mat = MAT.Fabric, collide = false, shadow = false })
+	end
+end
+
 local function marsh(root: Instance, rng: Random)
 	local folder = group(root, "Marsh")
 	-- A boardwalk off the south road
@@ -455,24 +614,12 @@ local function marsh(root: Instance, rng: Random)
 		Kit.part(folder, { size = Vector3.new(3.4, 0.4, 7), pos = at(-38 + i * 3.6, 0.15, 330), color = WOOD, mat = MAT.WoodPlanks })
 		claim(-38 + i * 3.6, 330, 6)
 	end
-	for _, z in { 210, 280, 380, 480, 560 } do
+	for _, z in { 210, 280, 380 } do
 		Scenery.lantern(folder, at(-57, 0, z), true)
 		claim(-57, z, 4)
 	end
-	-- Willows: a bent trunk under a drooping crown
 	scatter(rng, -440, 440, 190, 660, 55, 12, function(pos)
-		local lean = rng:NextNumber(-0.18, 0.18)
-		Kit.part(folder, { size = Vector3.new(1.6, 9.4, 1.6), cf = CFrame.new(pos + Vector3.new(0, 4.4, 0)) * CFrame.Angles(0, 0, lean), color = C(92, 74, 58), mat = MAT.Wood })
-		local top = pos + Vector3.new(-math.sin(lean) * 9, 10, 0)
-		local green = C(104 + rng:NextInteger(0, 24), 142, 88)
-		for _, o in { Vector3.new(0, 0, 0), Vector3.new(3, -1.4, 1), Vector3.new(-3, -1.6, -1), Vector3.new(0.5, -1.8, 3), Vector3.new(-0.5, -1.2, -3) } do
-			local leaves = Kit.part(folder, { shape = Enum.PartType.Ball, size = Vector3.one * rng:NextNumber(4.5, 6.5), pos = top + o, color = green, mat = MAT.Grass, collide = false })
-			leaves:AddTag("Foliage")
-		end
-		for i = 1, 4 do
-			local a = i * 1.57 + lean
-			Kit.part(folder, { size = Vector3.new(0.35, 5.5, 0.35), pos = top + Vector3.new(math.cos(a) * 4.4, -4, math.sin(a) * 4.4), color = green, mat = MAT.Grass, collide = false, shadow = false })
-		end
+		willow(folder, rng, pos, 104, 88)
 	end)
 	-- Reeds may stand in the shallows, so they skip the dry-ground test.
 	local reeds, tries = 0, 0
@@ -482,13 +629,7 @@ local function marsh(root: Instance, rng: Random)
 		if clearSpot(x, z) and roomFor(x, z, 2) and Ground.standable(x, z, H) then
 			reeds += 1
 			claim(x, z, 2)
-			local pos = at(x, -0.3, z)
-			for _ = 1, 3 do
-				local h = rng:NextNumber(2, 4.2)
-				local offset = Vector3.new(rng:NextNumber(-1.2, 1.2), 0, rng:NextNumber(-1.2, 1.2))
-				Kit.part(folder, { size = Vector3.new(0.18, h, 0.18), pos = pos + offset + Vector3.new(0, h / 2, 0), color = C(146, 156, 86), mat = MAT.Grass, collide = false, shadow = false })
-				Kit.part(folder, { size = Vector3.new(0.36, 0.9, 0.36), pos = pos + offset + Vector3.new(0, h, 0), color = C(112, 76, 50), mat = MAT.Fabric, collide = false, shadow = false })
-			end
+			reedClump(folder, rng, at(x, -0.3, z))
 		end
 	end
 	undergrowth(folder, rng, -430, 420, 180, 650, 30, 90, 30, 30)
@@ -498,10 +639,8 @@ end
 -- Bellkeeper's Heights: bare crags, thin woods and old bell posts.
 local function heights(root: Instance, rng: Random)
 	local folder = group(root, "Heights")
-	for _, z in { -790, -840, -890 } do
-		Scenery.lantern(folder, at(12, heightAt(12, z), z), true)
-		claim(12, z, 4)
-	end
+	Scenery.lantern(folder, at(12, heightAt(12, -790), -790), true)
+	claim(12, -790, 4)
 	-- old posts that once carried bells along the road
 	for _, v in { { -70, -826 }, { 76, -876 }, { -120, -940 }, { 130, -960 }, { -60, -720 }, { 64, -690 } } do
 		local pos = at(v[1], heightAt(v[1], v[2]), v[2])
@@ -522,14 +661,7 @@ local function drowned(root: Instance, rng: Random)
 	local folder = group(root, "Drowned")
 	-- willows leaning out over the water
 	scatter(rng, -560, 480, 730, 1080, 45, 12, function(pos)
-		local lean = rng:NextNumber(-0.2, 0.2)
-		Kit.part(folder, { size = Vector3.new(1.8, 10, 1.8), cf = CFrame.new(pos + Vector3.new(0, 4.6, 0)) * CFrame.Angles(0, 0, lean), color = C(92, 74, 58), mat = MAT.Wood })
-		local top = pos + Vector3.new(-math.sin(lean) * 10, 10.6, 0)
-		local green = C(84 + rng:NextInteger(0, 24), 136, 96)
-		for _, o in { Vector3.new(0, 0, 0), Vector3.new(3, -1.4, 1), Vector3.new(-3, -1.6, -1), Vector3.new(0.5, -1.8, 3), Vector3.new(-0.5, -1.2, -3) } do
-			local leaves = Kit.part(folder, { shape = Enum.PartType.Ball, size = Vector3.one * rng:NextNumber(4.5, 6.5), pos = top + o, color = green, mat = MAT.Grass, collide = false })
-			leaves:AddTag("Foliage")
-		end
+		willow(folder, rng, pos, 84, 96)
 	end)
 	undergrowth(folder, rng, -520, 460, 730, 1080, 20, 50, 20, 20)
 	drifters(folder, rng, -360, 340, 730, 1070, 24, C(120, 240, 230), 0.32)
@@ -549,6 +681,35 @@ local function corners(root: Instance, rng: Random)
 	for _, box in { { -868, -748, -1060, 1060 }, { 752, 868, -1060, 1060 } } do
 		forest(folder, rng, box[1], box[2], box[3], box[4], 80, 22, 0.75, 1.05)
 		ferns(folder, rng, box[1], box[2], box[3], box[4], 90)
+	end
+end
+
+-- Where the trails to the dungeon doors used to run, each region's own growth has taken over.
+local function overgrow(root: Instance, rng: Random)
+	local folder = group(root, "Overgrown")
+	-- north of the Heights ramp, toward the crypt: spread wide and thin, so the wood marks no spot
+	forest(folder, rng, -80, 80, -930, -838, 30, 14, 0.55, 0.8)
+	saplings(folder, rng, -70, 70, -930, -838, 18)
+	ferns(folder, rng, -70, 70, -930, -838, 40)
+	-- north of the west road, toward the rootvault
+	forest(folder, rng, -656, -622, -240, -18, 46, 11, 0.7, 1)
+	saplings(folder, rng, -656, -622, -180, -18, 30)
+	ferns(folder, rng, -656, -622, -180, -18, 46)
+	-- south of the marsh lantern, toward the archive: a loose wood of willows, reeds and grassy islets
+	local n = 0
+	for gz = 430, 890, 26 do
+		for gx = -124, 68, 32 do
+			local x, z = gx + rng:NextNumber(-14, 14), gz + rng:NextNumber(-12, 12)
+			if rng:NextNumber() < 0.45 or not clearSpot(x, z) or crowded(x, z, 4) then
+				continue
+			end
+			n += 1
+			if z > 724 and n % 2 == 0 then
+				Ground.fill(x - rng:NextInteger(4, 9), x + rng:NextInteger(4, 9), H - 4, H - 2, z - rng:NextInteger(4, 9), z + rng:NextInteger(4, 9), MAT.Grass)
+			end
+			willow(folder, rng, at(x, -0.2, z), 88, 92)
+			reedClump(folder, rng, at(x + rng:NextNumber(-9, 9), -0.3, z + rng:NextNumber(-9, 9)))
+		end
 	end
 end
 
@@ -613,6 +774,7 @@ function Valley.build(parent: Instance): { [string]: Model }
 	table.clear(planted)
 	table.clear(spaced)
 	terrain(rng)
+	crags(parent)
 	rainwood(parent, rng)
 	highlands(parent, rng)
 	gorge(parent, rng)
@@ -620,6 +782,7 @@ function Valley.build(parent: Instance): { [string]: Model }
 	corners(parent, rng)
 	heights(parent, rng)
 	drowned(parent, rng)
+	overgrow(parent, rng)
 	signposts(parent)
 	walls(parent)
 	local lanterns = {}

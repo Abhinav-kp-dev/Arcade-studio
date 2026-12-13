@@ -338,7 +338,7 @@ function ActorController.start()
 	visuals.Name = "ActorVisuals"
 	visuals.Parent = Workspace
 
-	local folder = Workspace:WaitForChild("LanternOath"):WaitForChild("Actors")
+	local folder = Workspace:WaitForChild("LanternOath", 120):WaitForChild("Actors", 120)
 	folder.ChildAdded:Connect(function(child)
 		task.defer(add, child)
 	end)

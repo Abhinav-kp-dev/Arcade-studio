@@ -105,11 +105,6 @@ local function crypt(root: Instance, rng: Random): ProximityPrompt
 			trim(f, V(6.8, 0.14, 6.8), on(x, top + 0.05 + rng:NextNumber(0, 0.03), z), s.shade(look.stone, 0.12), MAT.Slate)
 		end
 	end
-	for z = -904, -929, -6.2 do
-		for _, x in { -4.6, 0, 4.6 } do
-			trim(f, V(4.1, 0.16, 5.6), on(x + rng:NextNumber(-0.3, 0.3), base + 0.08, z) * A(0, rng:NextNumber(-0.08, 0.08), 0), s.shade(look.light, 0.12), MAT.Slate)
-		end
-	end
 	for _, side in { -1, 1 } do
 		for i = 0, 5 do
 			part(f, V(2.4, 4 + i, 2.4), on(side * 16.4, base + (4 + i) / 2, -934 - i * 3.6), look.stone, MAT.Slate)
@@ -117,7 +112,6 @@ local function crypt(root: Instance, rng: Random): ProximityPrompt
 		s.pedestal(on(side * 19, base, -931))
 		s.pedestal(on(side * 21, top, -954))
 		s.fence(at(side * 23.4, top, -951), at(side * 23.4, top, -966), true)
-		s.fence(at(side * 24, base, -928), at(side * 40, base, -922), true)
 	end
 
 	-- The cliff the door is cut into: courses of great blocks, broken along the top.
@@ -197,7 +191,7 @@ local function crypt(root: Instance, rng: Random): ProximityPrompt
 	s.flowers(at(-21, base, -924), 3, 16)
 	s.flowers(at(22, base, -922), 3, 14)
 	s.crystals(on(27, base, -950), 1.2, true)
-	s.signpost(on(-19, base, -915, SOUTH), "BELLKEEPER'S CRYPT", "Rank E")
+	s.signpost(on(-19, top, -958, SOUTH), "BELLKEEPER'S CRYPT", "Rank E")
 	return door(f, Layout.Gates.crypt.position, "Bellkeeper's Crypt  (rank E)")
 end
 
@@ -221,38 +215,12 @@ local function lilies(f: Instance, rng: Random, x0: number, x1: number, z0: numb
 	end
 end
 
-local function boardwalk(f: Instance)
-	local path = Layout.Boardwalk
-	for i = 1, #path - 1 do
-		local a, b = V(path[i][1], H, path[i][2]), V(path[i + 1][1], H, path[i + 1][2])
-		local length = (b - a).Magnitude
-		local look = CFrame.lookAt(a, b)
-		local planks = math.ceil(length / 3.2)
-		for j = 0, planks do
-			local along = math.min(length, j * length / planks)
-			-- Neighbouring planks sit a hair apart in height, so joints at the bends do not flicker.
-			part(f, V(9, 0.5, length / planks + 0.15), look * CFrame.new(0, 0.3 + (j % 2) * 0.02 + i * 0.004, -along), if j % 3 == 0 then C(128, 90, 60) else WOOD, MAT.WoodPlanks)
-		end
-		for j = 0, math.floor(length / 11) do
-			local along = j * 11 + 4
-			if along < length - 3 then
-				for _, s in { -1, 1 } do
-					part(f, V(0.8, 4.4, 0.8), look * CFrame.new(s * 4.7, 0.6, -along), DARK, MAT.Wood)
-					if along + 11 < length - 3 then
-						trim(f, V(0.22, 0.22, 11), look * CFrame.new(s * 4.7, 2.3, -along - 5.5), C(196, 164, 110), MAT.Fabric)
-					end
-				end
-			end
-		end
-		if i > 1 then
-			Scenery.lantern(f, V(a.X + 5.6, H + 0.5, a.Z), true)
-		end
-	end
-end
-
 local function archive(root: Instance, rng: Random): ProximityPrompt
 	local f = group(root, "ArchiveRuins")
-	boardwalk(f)
+	-- Broad steps up out of the water to the landing
+	for i = 1, 4 do
+		part(f, V(22, 1.2, 3), CFrame.new(at(0, 1.2 - i * 0.95 - 0.6, 931.5 - i * 3)), C(128, 134, 140), MAT.Cobblestone)
+	end
 	-- The stone landing and the drowned hall's face
 	part(f, V(56, 3, 72), CFrame.new(at(0, -0.3, 966)), C(128, 134, 140), MAT.Cobblestone)
 	local face = CFrame.new(at(0, 1.2, 980))
@@ -305,7 +273,7 @@ local function archive(root: Instance, rng: Random): ProximityPrompt
 	-- reeds in clumps
 	for _ = 1, 110 do
 		local x, z = rng:NextNumber(-240, 210), rng:NextNumber(730, 1076)
-		if math.abs(x) < 40 and z > 920 or math.abs(x + 36) < 48 and z < 930 then
+		if math.abs(x) < 40 and z > 912 then
 			continue
 		end
 		for _ = 1, 3 do
@@ -340,8 +308,7 @@ local function rootvault(root: Instance, rng: Random): ProximityPrompt
 	local function on(x: number, y: number, z: number, face: CFrame?): CFrame
 		return CFrame.new(at(x, y, z)) * (face or CFrame.identity)
 	end
-	Ground.surface(-648, -632, H, -192, -4, MAT.Ground)
-	Ground.surface(-706, -640, H, -200, -184, MAT.Cobblestone)
+	Ground.surface(-708, -688, H, -200, -184, MAT.Cobblestone)
 	-- The oldest tree in Rainwood: several great trunks grown into one.
 	for _, v in { { -738, -192, 2.6 }, { -730, -208, 1.9 }, { -732, -174, 2.1 } } do
 		Scenery.greatTree(f, at(v[1], 0, v[2]), v[3], rng)
@@ -411,8 +378,6 @@ local function rootvault(root: Instance, rng: Random): ProximityPrompt
 		s.banner(on(-707, 11.4, -192 + side * 14.5, EAST), 4.4, 8)
 		s.brazier(on(-701, 0, -192 + side * 11))
 		s.pedestal(on(-690, 0, -192 + side * 12.5))
-		s.pedestal(on(-654, 0, -192 + side * 12.5))
-		s.fence(at(-687, 0, -192 + side * 10), at(-658, 0, -192 + side * 10), true)
 		s.waterfall(on(-722, 20, -192 + side * 34, EAST), 7, 20)
 		part(f, V(6, 21, 11), on(-726, 10.5, -192 + side * 34), look.dark, MAT.Slate)
 		local pool = trim(f, V(10, 0.35, 12), on(-716, 0.35, -192 + side * 34), C(80, 180, 214), MAT.Glass)
@@ -442,8 +407,7 @@ local function rootvault(root: Instance, rng: Random): ProximityPrompt
 	Scenery.barrel(f, at(-694.4, 0, -177.6), rng)
 	Scenery.crate(f, at(-697.6, 0, -205.5), rng)
 	Scenery.crate(f, at(-694.8, 0, -206.2), rng)
-	s.signpost(on(-650, 0, -204, SOUTH), "RAINWOOD ROOTVAULT", "Rank C")
-	Scenery.lantern(f, at(-628, 0, -96), true)
+	s.signpost(on(-692, 0, -208, SOUTH), "RAINWOOD ROOTVAULT", "Rank C")
 	for _ = 1, 22 do
 		local x, z = rng:NextNumber(-744, -640), rng:NextNumber(-256, -128)
 		if math.abs(z + 192) < 40 and x < -690 or math.abs(z + 192) < 13 then

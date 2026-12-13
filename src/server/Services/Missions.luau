@@ -9,6 +9,7 @@ local Contracts = require(Shared.Config.Contracts)
 local GameConfig = require(Shared.Config.GameConfig)
 local Layout = require(Shared.Layout)
 local Ranks = require(Shared.Config.Ranks)
+local Maps = require(Shared.Config.Maps)
 local Remotes = require(Shared.Remotes)
 
 local Services = script.Parent
@@ -369,6 +370,11 @@ local function accept(player: Player, id: string)
 	end
 
 	local dungeon = Contracts[id].Dungeon
+	-- A dungeon's seal opens to whoever holds its map; their party walks in with them.
+	if dungeon and not Maps.owned(id, PlayerData.get(player).data) then
+		toast(player, "The seal does not stir. Buy the map to this place at Wickrest Goods first.")
+		return
+	end
 	local roster, count = {}, 0
 	for _, member in Parties.members(player) do
 		if not PlayerData.get(member) or runOf(member) then

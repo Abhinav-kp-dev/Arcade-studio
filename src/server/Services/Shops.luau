@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared.Layout)
 local Remotes = require(Shared.Remotes)
 local ShopConfig = require(Shared.Config.Shop)
+local Maps = require(Shared.Config.Maps)
 local DenConfig = require(Shared.Config.Den)
 local World = require(script.Parent.WorldService)
 local PlayerData = require(script.Parent.PlayerData)
@@ -61,6 +62,16 @@ local function buy(player: Player, itemId: string)
 	end
 	local data = entry.data
 	local price = if item.Kind == "furniture" then DenConfig.Items[itemId].Price else item.Price
+	if item.Kind == "map" then
+		if Maps.owned(item.Map, data) then
+			return
+		end
+		local missing = Maps.missing(item.Map, data)
+		if missing then
+			toast(player, `{ShopConfig.Shops.goods.Keeper} will not part with that yet. First finish {missing}.`)
+			return
+		end
+	end
 	if item.Kind == "armor" and data.vest then
 		return
 	elseif item.Kind == "furniture" and data.owned[itemId] then
@@ -77,6 +88,8 @@ local function buy(player: Player, itemId: string)
 		d.coin -= price
 		if item.Kind == "armor" then
 			d.vest = true
+		elseif item.Kind == "map" then
+			d.maps[item.Map] = true
 		elseif item.Kind == "stack" then
 			d[item.Field] = (d[item.Field] or 0) + 1
 		else
@@ -86,6 +99,9 @@ local function buy(player: Player, itemId: string)
 	wear(player)
 	Remotes.get("Fx"):FireClient(player, { kind = "sound", name = "Chime" })
 	toast(player, `Bought: {item.Name}`)
+	if item.Kind == "map" then
+		Remotes.get("Fx"):FireClient(player, { kind = "map", map = item.Map })
+	end
 end
 
 local function drink(player: Player)

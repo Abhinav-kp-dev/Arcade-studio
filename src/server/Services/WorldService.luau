@@ -160,7 +160,7 @@ function World.releaseArena(arena)
 	usedSlots[arena.kind][arena.slot] = nil
 end
 
--- Fade out, make sure the destination has streamed in, move, fade back.
+-- Fade out, make sure the destination has streamed in, move, then tell the screen to fade back.
 function World.travel(player: Player, position: Vector3, lookAt: Vector3?)
 	if travelling[player] then
 		return
@@ -171,9 +171,9 @@ function World.travel(player: Player, position: Vector3, lookAt: Vector3?)
 		return
 	end
 	travelling[player] = true
-	Remotes.get("Fx"):FireClient(player, { kind = "fade" })
+	Remotes.get("Fx"):FireClient(player, { kind = "fade", place = Layout.regionAt(position) })
 	root.Anchored = true
-	task.wait(0.25)
+	task.wait(0.3)
 	pcall(function()
 		player:RequestStreamAroundAsync(position, 4)
 	end)
@@ -186,6 +186,7 @@ function World.travel(player: Player, position: Vector3, lookAt: Vector3?)
 		root.Anchored = false
 	end
 	travelling[player] = nil
+	Remotes.get("Fx"):FireClient(player, { kind = "arrived" })
 end
 
 -- Edit-mode preview only: the town, without touching lighting, spawns or the Baseplate.
@@ -238,12 +239,29 @@ function World.start()
 		travelling[player] = nil
 	end)
 
+	print("[World] built")
+end
+
+local opened = false
+
+-- Gives everyone a character, in the finished village, and from now on lets them respawn.
+function World.open()
+	if opened then
+		return
+	end
+	opened = true
+	Players.CharacterAutoLoads = true
+	Workspace:SetAttribute("WorldReady", true)
 	for _, player in Players:GetPlayers() do
-		if player.Character then
-			task.spawn(player.LoadCharacter, player)
+		if not player.Character then
+			task.spawn(function()
+				pcall(player.RequestStreamAroundAsync, player, Layout.Plaza, 4)
+				if player.Parent and not player.Character then
+					player:LoadCharacter()
+				end
+			end)
 		end
 	end
-	print("[World] built")
 end
 
 return World

@@ -6,9 +6,9 @@ You start at **E**. Each rank has its guild work and then one dungeon; finishing
 
 | Your rank | Guild work | Then the dungeon | You become |
 |---|---|---|---|
-| E | A Light in the Rain, The Missing Marker | Bellkeeper's Crypt (north) | D |
-| D | Warden of the Old Bridge | Drowned Lantern Archive (south) | C |
-| C | none yet | Rainwood Rootvault (west) | B |
+| E | A Light in the Rain, The Missing Marker | Bellkeeper's Crypt | D |
+| D | Warden of the Old Bridge | Drowned Lantern Archive | C |
+| C | none yet | Rainwood Rootvault | B |
 
 The ladder is one table, `src/shared/Config/Ranks.luau`. A player who already reached D by beating
 the Warden keeps it.
@@ -23,10 +23,31 @@ open. Everything else has a ward wall that only your progress removes.
 | Marker Highlands | you finish A Light in the Rain |
 | Bellkeeper's Heights (new, far north) | you finish The Missing Marker |
 | Old Bridge Gorge | you reach rank D |
-| Lantern Marsh and the Drowned Archive (new, far south) | you finish Warden of the Old Bridge |
-| Rootvault Grove (north-west Rainwood) | you reach rank C |
+| Lantern Marsh and the Drowned Reach (far south) | you finish Warden of the Old Bridge |
 
 The server moves you back if you get past a wall, and fast travel refuses a locked land.
+
+## Finding a dungeon
+
+Nobody is shown the way. No road, sign or ward wall leads to a dungeon: woods, willows and rock
+have grown over the old trails, and hills stand between you and each door.
+
+1. Finish your rank's guild work.
+2. Buy that dungeon's **map** from Odile at Wickrest Goods. Until then the shop says what is
+   still missing.
+3. Read it. It is a chart with a red circle and a clue. Your compass shows a red **?** toward
+   the circle, and stops pointing once you are inside it.
+4. Search. The door is in there somewhere.
+
+| Map | Price | On sale after |
+|---|---|---|
+| Bellkeeper's Crypt | 40 coin | A Light in the Rain and The Missing Marker |
+| Drowned Lantern Archive | 90 coin | Warden of the Old Bridge |
+| Rainwood Rootvault | 150 coin | the Archive |
+
+The seal opens only for someone holding the map; their party may walk in with them if each has
+earned that dungeon. A dungeon you have already cleared counts as found. Circles, prices and clues
+are in `src/shared/Config/Maps.luau`.
 
 ## Dungeons
 

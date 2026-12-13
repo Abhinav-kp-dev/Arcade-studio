@@ -45,8 +45,7 @@ Ranks.Lands = {
 	{ id = "heights", name = "Bellkeeper's Heights", box = { -880, 880, -1100, -740 }, done = "marker", why = "Finish The Missing Marker" },
 	{ id = "gorge", name = "Old Bridge Gorge", box = { 300, 880, -300, 300 }, rank = "D", why = "Reach rank D" },
 	{ id = "marsh", name = "Lantern Marsh", box = { -880, 880, 300, 720 }, done = "warden", why = "Finish Warden of the Old Bridge" },
-	{ id = "waters", name = "Drowned Archive", box = { -880, 880, 720, 1100 }, done = "warden", why = "Finish Warden of the Old Bridge" },
-	{ id = "grove", name = "Rootvault Grove", box = { -880, -628, -256, -128 }, rank = "C", why = "Reach rank C" },
+	{ id = "waters", name = "Drowned Reach", box = { -880, 880, 720, 1100 }, done = "warden", why = "Finish Warden of the Old Bridge" },
 }
 
 -- `profile` needs .rank and .completed; an unknown profile has nothing open.

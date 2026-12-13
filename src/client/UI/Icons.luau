@@ -99,6 +99,14 @@ function draw.flag(p)
 	shape(p, 57, 30, 46, 30, 0, 0.12, Theme.Red)
 end
 
+function draw.map(p)
+	for i, x in { 26, 50, 74 } do
+		shape(p, x, if i == 2 then 54 else 46, 23, 68, 0, 0.1, if i == 2 then Theme.Muted else Theme.Cream)
+	end
+	shape(p, 66, 40, 18, 6, 45, 0.5, Theme.Red)
+	shape(p, 66, 40, 18, 6, -45, 0.5, Theme.Red)
+end
+
 function draw.coin(p)
 	shape(p, 50, 50, 90, 90, 0, 0.5, Theme.Gold)
 	shape(p, 50, 50, 64, 64, 0, 0.5, Theme.GoldDeep)

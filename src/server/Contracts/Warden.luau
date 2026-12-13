@@ -81,7 +81,7 @@ return function(run)
 	run:claimAtBoard()
 	run:say({
 		{ "Captain Mira", "He let you through? Then the southern wards will let you through too." },
-		{ "Captain Mira", "Go down past the marsh. Clear the Drowned Archive and you stand as rank C." },
+		{ "Captain Mira", "Odile has a chart for what lies beyond the marsh. Clear what it marks and you stand as rank C." },
 		{ "Captain Mira", "And we have some very old questions to answer." },
 		{ "Captain Mira", "The great ravine bridge answers to you now. Go and see the far shore." },
 	})
