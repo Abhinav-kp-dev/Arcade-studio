@@ -191,6 +191,68 @@ local styles = {
 	end,
 }
 
+-- The two training grounds' dummies: a padded striking post, and a straw figure.
+specs.padded = function()
+	local wood, dark, white, red = C(112, 80, 54), C(84, 60, 42), C(232, 222, 200), C(132, 34, 42)
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	local function drum(height: number, width: number, y: number, color: Color3, mat: Enum.Material)
+		return P(V(height, width, width), CFrame.new(0, y, 0) * upright, color, mat, { shape = Enum.PartType.Cylinder })
+	end
+	return {
+		J("base", nil, V(0, 0, 0), {
+			P(V(4.2, 0.55, 0.8), V(0, 0.3, 0), dark, WOOD),
+			P(V(0.8, 0.55, 4.2), V(0, 0.31, 0), dark, WOOD),
+		}),
+		J("body", nil, V(0, 0, 0), {
+			P(V(0.75, 5.8, 0.75), V(0, 2.9, 0), wood, WOOD),
+			drum(3.2, 1.8, 3.5, white, FABRIC),
+			drum(0.85, 1.94, 3.4, red, FABRIC),
+			drum(0.16, 1.9, 5.05, dark, WOOD),
+			drum(0.16, 1.9, 1.95, dark, WOOD),
+			P(V(1, 0.3, 0.3), V(1.3, 3.4, 0), red, FABRIC),
+		}),
+	}
+end
+
+specs.straw = function()
+	local wood, straw, shade, belt = C(108, 78, 52), C(216, 176, 98), C(186, 146, 74), C(84, 58, 40)
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	local function drum(height: number, width: number, y: number, color: Color3, mat: Enum.Material)
+		return P(V(height, width, width), CFrame.new(0, y, 0) * upright, color, mat, { shape = Enum.PartType.Cylinder })
+	end
+	local body = {
+		P(V(0.7, 2, 0.7), V(0, 1.3, 0), wood, WOOD),
+		drum(1.9, 1.75, 3.2, straw, FABRIC),
+		drum(0.35, 1.9, 2.75, belt, FABRIC),
+		drum(1.1, 1.15, 4.8, straw, FABRIC),
+		drum(0.2, 1.25, 4.3, belt, FABRIC),
+		P(V(3.8, 0.62, 0.62), V(0, 3.6, 0), straw, FABRIC, { shape = Enum.PartType.Cylinder }),
+	}
+	-- the loose ends: a skirt, the cuffs and the tuft on its head
+	for i = 0, 17 do
+		local a = i / 18 * math.pi * 2
+		local at = CFrame.new(math.cos(a) * 0.8, 2.15, math.sin(a) * 0.8) * CFrame.Angles(math.sin(a) * -0.3, 0, math.cos(a) * 0.3)
+		table.insert(body, P(V(0.22, 0.85, 0.22), at, if i % 2 == 0 then straw else shade, FABRIC))
+	end
+	for _, s in { -1, 1 } do
+		for i = -1, 1 do
+			table.insert(body, P(V(0.5, 0.2, 0.2), CFrame.new(s * 2.05, 3.6 + i * 0.22, i * 0.1) * CFrame.Angles(0, 0, s * i * 0.35), shade, FABRIC))
+		end
+		table.insert(body, P(V(0.2, 0.72, 0.72), V(s * 1.55, 3.6, 0), belt, FABRIC, { shape = Enum.PartType.Cylinder }))
+	end
+	for i = 0, 6 do
+		local a = i / 7 * math.pi * 2
+		table.insert(body, P(V(0.18, 0.75, 0.18), CFrame.new(math.cos(a) * 0.3, 5.55, math.sin(a) * 0.3) * CFrame.Angles(math.sin(a) * 0.45, 0, math.cos(a) * -0.45), straw, FABRIC))
+	end
+	return {
+		J("base", nil, V(0, 0, 0), {
+			P(V(2.4, 0.4, 2.4), V(0, 0.2, 0), belt, WOOD),
+			P(V(2.4, 0.42, 2.4), CFrame.new(0, 0.2, 0) * CFrame.Angles(0, math.pi / 4, 0), belt, WOOD),
+		}),
+		J("body", nil, V(0, 0, 0), body),
+	}
+end
+
 specs.dummy = function()
 	local wood, straw, leather = C(104, 72, 48), C(206, 176, 110), C(120, 78, 50)
 	return {
@@ -403,7 +465,9 @@ end
 function Rigs.build(kind: string, style: string?, parent: Instance)
 	local named = kind == "npc" or kind == "spirit"
 	local key = if named then style or "mira" else kind
-	local meshRig = fromTemplate(kind, key, parent)
+	-- Training dummies with a look of their own are built from parts, not the mesh.
+	local dummyLook = kind == "dummy" and style ~= nil and specs[style :: string] ~= nil
+	local meshRig = if dummyLook then nil else fromTemplate(kind, key, parent)
 	if meshRig then
 		return meshRig
 	end
@@ -411,7 +475,7 @@ function Rigs.build(kind: string, style: string?, parent: Instance)
 	if named then
 		spec = if style == "fox" or style == "owl" or style == "hare" then specs[style :: string]() else (styles[style or "mira"] or styles.mira)()
 	else
-		spec = specs[kind]()
+		spec = specs[if dummyLook then style :: string else kind]()
 	end
 	local rig = newRig(kind)
 	rig.joints = spec

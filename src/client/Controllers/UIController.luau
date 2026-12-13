@@ -250,7 +250,7 @@ local function openHelp()
 		{ "Tonic", "H  •  drink to restore half your health" },
 		{ "Your den", "Rest, feed and play with your spirit beside your cottage" },
 		{ "Safety", "Nothing can attack you inside the village" },
-		{ "Practice", "Try your moves on the dummies in the training yard" },
+		{ "Practice", "Try your moves on the dummies in the training grounds" },
 		{ "Phones", "Use the round buttons at the bottom right" },
 	}
 	for i, line in lines do

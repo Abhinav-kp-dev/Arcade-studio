@@ -123,11 +123,12 @@ local function livingTargets(actor)
 	return list
 end
 
--- A practice target in the training yard. It never moves or attacks.
-function Actors.dummy(position: Vector3)
+-- A practice target in a training ground. It never moves or attacks.
+function Actors.dummy(position: Vector3, look: string, face: Vector3)
 	local root = makeRoot("dummy", position)
 	root:SetAttribute("DisplayName", "Training dummy")
-	root.CFrame = CFrame.lookAt(position, position + Vector3.new(0, 0, 1))
+	root:SetAttribute("Style", look)
+	root.CFrame = CFrame.lookAt(position, position + face)
 	root.Parent = World.Actors
 	active[{ kind = "dummy", root = root, alive = true, passive = true, state = "idle", stateEnd = 0 }] = true
 end

@@ -86,7 +86,9 @@ local function homes()
 	local function roofs(building: string, amount: number)
 		for _, part in CollectionService:GetTagged("FadeRoof") do
 			if part:GetAttribute("Building") == building then
-				(part :: BasePart).LocalTransparencyModifier = amount
+				-- A part may say how far it fades; see Cottage.
+				local to = if amount > 0 then part:GetAttribute("FadeTo") or amount else 0
+				(part :: BasePart).LocalTransparencyModifier = to :: number
 			end
 		end
 	end

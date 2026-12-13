@@ -117,6 +117,7 @@ function Ground.style()
 	terrain:SetMaterialColor(Enum.Material.Ground, Color3.fromRGB(132, 108, 80))
 	terrain:SetMaterialColor(Enum.Material.Cobblestone, Color3.fromRGB(142, 136, 132))
 	terrain:SetMaterialColor(Enum.Material.Sand, Color3.fromRGB(184, 164, 122))
+	terrain:SetMaterialColor(Enum.Material.Sandstone, Color3.fromRGB(166, 138, 108)) -- the training grounds' packed earth
 	-- Shorter blades, so props and feet stay visible. Older engines do not have the property.
 	pcall(function()
 		(terrain :: any).GrassLength = 0.15

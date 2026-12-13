@@ -10,6 +10,9 @@ from parts, so everything is in this repo. See `docs/TESTING.md` for what has be
 | Town | `src/server/World/Town.luau` |
 | The four regions around town | `src/server/World/Valley.luau` |
 | Player cottages and furniture | `src/server/World/Plots.luau` |
+| The cottage itself (every plot gets the same one) | `src/server/World/Cottage.luau` |
+| The two training grounds | `src/server/World/Training.luau` |
+| Stones, beams and slates shared by cottages and shops | `src/server/World/Craft.luau` |
 | Walk-in guild hall | `src/server/World/Guild.luau` |
 | Shared building pieces | `src/server/World/Build.luau` |
 | Pet houses | `src/server/World/PetHouse.luau` |

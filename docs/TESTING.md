@@ -61,9 +61,31 @@ so **difficulty, pacing and walking across the whole valley by hand are not test
 
 Frame rate could not be judged: Studio held 15 per second with the trees shown or hidden.
 
+## Results for the new cottages and shops (one player)
+| Case | Result |
+|---|---|
+| All twelve cottages are the same house; your own door lets you in and the roof fades | Pass |
+| Another cottage keeps you out, and teleporting inside moves you out | Pass |
+| Rest, fire, lamps, mailbox, arrange furniture; pet house prompts offered | Pass |
+| Walk up to each counter and open the shop; buy a treat; refused when too far or short of coin | Pass |
+| The honour roll board shows your name and rank | Pass |
+| Placement audit | Pass (the same two hillside trunks sunk about 3 studs) |
+| World size, before the training grounds | about 44,200 parts, up from 31,200 |
+
+## Results for the two training grounds (one player)
+| Case | Result |
+|---|---|
+| Seven dummies spawn (four padded, three straw) and all take hits | Pass |
+| The fences stop you; the pavilion steps can be walked up | Pass |
+| Walking in through the gate of the red ground | Pass |
+| Walking in through the gate of the blue ground | Not confirmed: the one scripted walk ended elsewhere |
+
 ## Not tested
+- [ ] The blue training ground's gate, walked by hand
+- [ ] The cottage door, roof fade and lock since the shared stone and slate code was split out
+- [ ] The three contracts since the cottage, shop and training ground changes
 - [ ] Drinking a tonic (H), armour, the two dearest swords, furniture from the shop
-- [ ] Frame rate in the dense forest (about 31,000 parts and up to 14 million triangles in the forest)
+- [ ] Frame rate in the dense forest (about 44,000 parts and up to 14 million triangles in the forest)
 - [ ] Two or more real players: parties, shared runs, health scaling, leaving mid-run, visiting a cottage.
       One attempt with 4 Studio windows ended early when the server window closed, so there is no result.
 - [ ] Contract 2's beacon route on the current build

@@ -27,8 +27,8 @@ for id, style in { smith = "rook", goods = "nera" } do
 	local shop = Layout.Shops[id]
 	Actors.npc(require(Shared.Config.Shop).Shops[id].Keeper, shop.position - shop.facing * 1.5, shop.facing, style)
 end
-for _, position in World.Dummies do
-	Actors.dummy(position)
+for _, dummy in World.Dummies do
+	Actors.dummy(dummy.at, dummy.look, dummy.face)
 end
 Actors.npc("Surveyor Nera", Layout.Nera, Vector3.new(0, 0, -1), "nera")
 

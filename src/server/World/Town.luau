@@ -7,6 +7,7 @@ local Kit = require(script.Parent.Kit)
 local Scenery = require(script.Parent.Scenery)
 local Ground = require(script.Parent.Ground)
 local Plots = require(script.Parent.Plots)
+local Training = require(script.Parent.Training)
 local Guild = require(script.Parent.Guild)
 local Market = require(script.Parent.Market)
 
@@ -32,8 +33,18 @@ local function buildTerrain(_rng: Random)
 	-- Paving under the guild hall, so no grass grows through its floor
 	local hall, guild = Layout.GuildHall, Layout.Guild
 	Ground.surface(guild.X - hall.width / 2 - 4, guild.X + hall.width / 2 + 4, H, guild.Z - hall.depth / 2 - 8, guild.Z + hall.depth / 2 + 4, Enum.Material.Cobblestone)
-	-- Training yard sand
-	Ground.surface(-72, -20, H, -136, -92, Enum.Material.Sand)
+	-- Training grounds: packed sand inside the fence, and a path to each gate
+	for _, yard in Layout.TrainingGrounds do
+		local w, d = Layout.TrainingSize.width / 2, Layout.TrainingSize.depth / 2
+		Ground.surface(yard.x - w - 1, yard.x + w + 1, H, yard.z - d - 1, yard.z + d + 1, Enum.Material.Sandstone)
+		local gate = yard.z + d
+		if yard.x > 0 then
+			Ground.surface(yard.x - 3, yard.x + 3, H, gate, -64, Enum.Material.Ground) -- from the east road
+		else
+			Ground.surface(yard.x - 3, yard.x + 3, H, gate, -82, Enum.Material.Ground)
+			Ground.surface(yard.x - 3, -4, H, -87, -81, Enum.Material.Ground) -- from the north road
+		end
+	end
 	-- Cottage yards: leafy ground has no tall blades to poke through floors.
 	local side, front = Layout.Cottage.yardSide, Layout.Cottage.yardFront
 	for _, plot in Layout.Plots do
@@ -54,10 +65,10 @@ local function buildTerrain(_rng: Random)
 		-- A path from the road to each gate
 		Ground.surface(plot[1] - 2, plot[1] + 2, H, math.min(toFront * -8, edge), math.max(toFront * -8, edge), Enum.Material.Ground)
 	end
-	-- Cobbled forecourts for the two shops
+	-- Cobbled forecourts for the two shops, from the road to behind them, so no grass hides them
 	for _, shop in Layout.Shops do
-		local x = shop.position.X
-		Ground.surface(math.min(x - 8 * math.sign(x), x + 8 * math.sign(x)), math.max(x - 8 * math.sign(x), x + 8 * math.sign(x)), H, shop.position.Z - 12, shop.position.Z + 12, Enum.Material.Cobblestone)
+		local side = math.sign(shop.position.X)
+		Ground.surface(math.min(7 * side, 39 * side), math.max(7 * side, 39 * side), H, shop.position.Z - 13, shop.position.Z + 13, Enum.Material.Cobblestone)
 	end
 	-- Pond
 	Ground.fill(48, 88, H - 10, H - 2, -140, -112, Enum.Material.Water)
@@ -85,7 +96,7 @@ local function buildPlaza(root: Instance, _rng: Random, out)
 		{ -28, -26 }, { 28, -26 }, { -28, 26 }, { 28, 26 }, { -16, 48 }, { 16, 48 },
 		{ -83, 12 }, { -125, 12 }, { -173, 12 }, { 83, 12 }, { 125, 12 }, { 173, 12 },
 		{ -83, -12 }, { -125, -12 }, { -173, -12 }, { 83, -12 }, { 125, -12 }, { 173, -12 },
-		{ 11, -40 }, { 11, -80 }, { 11, -130 },
+		{ 11, -30 }, { 11, -80 }, { 11, -130 },
 	} do
 		Scenery.lantern(town, at(v[1], 0, v[2]), true)
 	end
@@ -127,22 +138,8 @@ end
 local function buildCountryside(root: Instance, rng: Random, out)
 	local country = group(root, "Countryside")
 
-	-- Training yard: dummies are live targets, spawned by the server.
-	out.Dummies = {}
-	for i, x in { -64, -52, -40, -28 } do
-		table.insert(out.Dummies, at(x, 0, -124))
-		if i < 4 then
-			table.insert(out.Dummies, at(x + 6, 0, -108))
-		end
-	end
-	local yardSign = Kit.part(country, { size = Vector3.new(10, 2, 0.4), pos = at(-34, 5.5, -94), color = DARK, mat = Enum.Material.Wood, collide = false })
-	Kit.sign(yardSign, "TRAINING YARD", Enum.NormalId.Back)
-	for _, x in { -38.6, -29.4 } do
-		Kit.pillar(country, at(x, 3, -94), 6, 0.7, DARK, Enum.Material.Wood)
-	end
-	for _, seg in { { -74, -134, -20, -134 }, { -74, -134, -74, -92 }, { -20, -134, -20, -92 }, { -74, -90, -56, -90 } } do
-		Scenery.fence(country, at(seg[1], 0, seg[2]), at(seg[3], 0, seg[4]))
-	end
+	-- Training grounds: their dummies are live targets, spawned by the server.
+	out.Dummies = Training.build(country, rng)
 
 	-- Windmill and fields
 	local mill = Scenery.prop(country, "windmill", CFrame.new(at(176, 0, 142)))
@@ -193,7 +190,7 @@ local function buildCountryside(root: Instance, rng: Random, out)
 		{ -188, 40 }, { -188, 70 }, { -186, 136 }, { -150, 144 }, { -112, 142 }, { -74, 140 }, { -28, 134 },
 		{ 42, 124 }, { 82, 140 }, { 112, 148 }, { 188, 40 }, { 188, 68 },
 		{ -188, -60 }, { -186, -144 }, { -146, -146 }, { -106, -144 },
-		{ 30, -146 }, { 112, -146 }, { 150, -140 }, { 186, -110 }, { 188, -38 },
+		{ 30, -146 }, { 186, -110 }, { -88, -146 }, { -24, -146 }, { 188, -38 },
 		{ -58, 124 },
 		{ 96, -80 }, { 150, -84 }, { -104, -80 }, { -160, -86 }, { 62, -80 },
 	} do
@@ -212,7 +209,7 @@ local function buildCountryside(root: Instance, rng: Random, out)
 			end
 		end
 		local busy = (math.abs(x) < 40 and math.abs(z) < 100) or math.abs(z) < 14 or math.abs(x) < 14
-			or (x > -54 and x < -34 and z > 0) or (math.abs(x) < 44 and z > -66 and z < -30) or (x > 4 and z > -74 and z < -54) or (x > -78 and x < -16 and z < -88) or (x > 40 and x < 96 and z < -104) or (x > 126 and z > 68)
+			or (x > -54 and x < -34 and z > 0) or (math.abs(x) < 44 and z > -66 and z < -30) or (x > 4 and z > -74 and z < -54) or (x > -84 and x < -28 and z < -88) or (x > 96 and x < 152 and z < -88) or (x > 40 and x < 96 and z < -104) or (x > 126 and z > 68)
 		if not onPlot and not busy then
 			placed += 1
 			if placed % 9 == 0 then

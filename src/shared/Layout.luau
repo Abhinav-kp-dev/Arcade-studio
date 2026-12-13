@@ -24,7 +24,9 @@ local Layout = {
 	Mira = at(0, 0, 90),
 	Rook = at(13, 0, 70),
 	Nera = at(19, 0, 88),
-	TrainingYard = at(-46, 0, -112),
+	-- The two training grounds, both with their gates facing the village.
+	TrainingGrounds = { { x = -56, z = -116, style = "leaf" }, { x = 124, z = -116, style = "lantern" } },
+	TrainingSize = { width = 50, depth = 46 },
 	-- The two shops face each other across the north road. `facing` is where the front looks.
 	Shops = {
 		smith = { position = at(-29, 0, -50), facing = Vector3.new(1, 0, 0) },
