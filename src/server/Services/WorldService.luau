@@ -128,6 +128,7 @@ local function buildTown(parent: Instance)
 	World.BoardPrompt, World.NeraPrompt = out.BoardPrompt, out.NeraPrompt
 	World.PartyPrompt, World.RollOfHonour = out.PartyPrompt, out.RollOfHonour
 	World.ShopPrompts = out.ShopPrompts
+	World.Garden = out.Garden
 	World.Dummies = out.Dummies
 	World.SwordRacks = out.SwordRacks
 end

@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Config.Balance)
 local Layout = require(Shared.Layout)
 local Species = require(Shared.Config.Spirits)
+local PetModels = require(Shared.Config.PetModels)
 local Remotes = require(Shared.Remotes)
 local World = require(script.Parent.WorldService)
 local PlayerData = require(script.Parent.PlayerData)
@@ -29,8 +30,12 @@ local FOLLOW = {
 	otter = Vector3.new(-3.4, 0, 2.6),
 	deer = Vector3.new(3.6, 0, 2.6),
 }
--- How far each walker's middle sits above its feet (see client/Visuals/Pets); the owl flies.
-local LIFT = { fox = 1.04, hare = 0.96, otter = 0.82, deer = 1.29 }
+-- How far each walker's middle sits above its feet. The sculpted pets say for themselves; the
+-- part-built ones (client/Visuals/Pets) are listed here, and of those the owl hovers.
+local LIFT: { [string]: number } = { fox = 1.04, hare = 0.96, otter = 0.82, deer = 1.29 }
+for species, model in PetModels do
+	LIFT[species] = model.lift
+end
 
 -- A handler returns true if the command did something where the player stands.
 function Spirits.addCommandHandler(handler: (Player) -> boolean)
@@ -173,11 +178,11 @@ function Spirits.start()
 				ahead = if ahead.Magnitude > 0.1 then ahead.Unit else flicker.look
 				local offset = FOLLOW[species] or FOLLOW.fox
 				local beside = (CFrame.lookAt(hrp.Position, hrp.Position + ahead) * CFrame.new(offset)).Position
-				if species == "owl" then
+				if not LIFT[species] then
 					goal = beside + Vector3.new(0, 1.2, 0)
 				else
 					local ground = Footing.ground(Vector3.new(beside.X, hrp.Position.Y, beside.Z), 2, 12)
-					goal = Vector3.new(beside.X, (ground or hrp.Position.Y - 3) + (LIFT[species] or 0.6), beside.Z)
+					goal = Vector3.new(beside.X, (ground or hrp.Position.Y - 3) + LIFT[species], beside.Z)
 				end
 			end
 

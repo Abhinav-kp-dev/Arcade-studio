@@ -290,49 +290,164 @@ end
 
 Pets.specs = specs
 
--- Diagonal legs move together.
-local function trot(angles, stride: number, walk: number, reach: number)
-	local swing = sin(stride) * walk * reach
-	angles.legFL, angles.legBR = A(swing, 0, 0), A(swing, 0, 0)
-	angles.legFR, angles.legBL = A(-swing, 0, 0), A(-swing, 0, 0)
+-- How each one moves. `m`: t, seed, walk (0..1), stride, turn, idle (seconds standing
+-- still), look (the yaw towards its owner), sculpted (false for the part-built stand-ins) and
+-- scale (studs per unit modelled: the distances below are in modelling units).
+
+local clamp = math.clamp
+
+-- Positive pitch lifts whatever points forwards and swings a hanging leg forwards.
+local function pitch(x: number): CFrame
+	return A(x, 0, 0)
 end
 
--- `m`: t, seed, walk (0..1), stride, turn.
+local function smooth(x: number): number
+	x = clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- Eases in after `after` seconds of standing still.
+local function settle(m, after: number): number
+	return smooth((m.idle - after) / 0.8) * (1 - m.walk)
+end
+
+-- A short pulse of length `length` every `every` seconds.
+local function now(m, every: number, length: number, shift: number?): number
+	local at = (m.t + m.seed * 3 + (shift or 0)) % every
+	return if at < length then sin(at / length * math.pi) else 0
+end
+
+-- One leg: swings from the hip and picks its foot up on the way forwards.
+local function step(phase: number, reach: number, lift: number): CFrame
+	return CF(0, math.max(cos(phase), 0) * lift, 0) * pitch(sin(phase) * reach)
+end
+
+local moves = {}
+
+-- A bouncing trot with a streaming plume; sits with its tail swept round when you stop.
+function moves.fox(m, a)
+	local t, w, s = m.t + m.seed, m.walk, m.stride
+	local still = 1 - w
+	local sit = settle(m, 5)
+	a.legFL = step(s, 0.75 * w, 0.2 * w) * pitch(-0.34 * sit)
+	a.legBR = step(s, 0.75 * w, 0.2 * w) * pitch(1.0 * sit)
+	a.legFR = step(s + math.pi, 0.75 * w, 0.2 * w) * pitch(-0.34 * sit)
+	a.legBL = step(s + math.pi, 0.75 * w, 0.2 * w) * pitch(1.0 * sit)
+	local offset = CF(0, abs(sin(s)) * 0.28 * w - 0.12 * sit, 0) * pitch(0.34 * sit + sin(s * 2) * 0.08 * w)
+	a.head = A(-0.3 * sit - sin(s * 2) * 0.07 * w, m.look * still, sin(t * 0.8) * 0.12 * still)
+	a.earL = A(0.45 * w + now(m, 4.3, 0.3) * 0.35, 0, now(m, 4.3, 0.3) * 0.2)
+	a.earR = A(0.45 * w + now(m, 6.1, 0.3, 1.7) * 0.35, 0, -now(m, 6.1, 0.3, 1.7) * 0.2)
+	a.tail = A(-0.34 * sit + sin(s * 2) * 0.16 * w, sin(t * 2.6) * 0.3 * still + sin(s) * 0.25 * w - 0.7 * sit, 0)
+	a.tail2 = A(sin(s * 2 - 1) * 0.18 * w + sin(t * 1.9) * 0.06 * still, sin(t * 2.6 - 1.1) * 0.34 * still + sin(s - 1) * 0.3 * w - 0.35 * sit, 0)
+	return offset
+end
+
+-- A true hop, ears trailing and the sprout wobbling; sometimes rears up to look about.
+function moves.hare(m, a)
+	local t, w, s = m.t + m.seed, m.walk, m.stride * 0.85
+	local still = 1 - w
+	local up = abs(sin(s)) * w
+	local rising = cos(s) * (if sin(s) >= 0 then 1 else -1)
+	local rear = settle(m, 3) * now(m, 9, 3.2)
+	local offset = CF(0, up * 1.35 + 0.16 * rear, 0) * pitch(rising * 0.3 * w + 0.45 * rear)
+	a.legFL = pitch(up * 1.0 - 0.45 * rear + rear * 0.9 * sin(t * 9) * 0.15)
+	a.legFR = pitch(up * 1.0 - 0.45 * rear - rear * 0.9 * sin(t * 9) * 0.15)
+	a.legBL = pitch(-up * 1.1 - 0.45 * rear)
+	a.legBR = pitch(-up * 1.1 - 0.45 * rear)
+	-- the little nose-twitch
+	a.head = A(-rising * 0.16 * w - 0.34 * rear + now(m, 1.7, 0.5) * sin(t * 26) * 0.025 * still, m.look * still, sin(t * 0.7) * 0.1 * still)
+	a.earL = A(1.0 * w * (0.45 + up) - now(m, 5.2, 0.6) * 0.3, 0, 0.12 * w + now(m, 3.9, 0.4) * 0.3)
+	a.earR = A(1.0 * w * (0.45 + up) - now(m, 7.1, 0.6, 2) * 0.3, 0, -0.12 * w - now(m, 4.7, 0.4, 1) * 0.3)
+	a.sprout = A(sin(t * 2.3) * 0.08 + rising * 0.45 * w, 0, sin(t * 3.1) * 0.12 + sin(s * 2) * 0.2 * w)
+	a.tail = A(0, sin(t * 5) * 0.14 + now(m, 4.1, 0.8) * sin(t * 24) * 0.25, 0)
+	return offset
+end
+
+-- A rolling lollop with a rippling tail; sits up to wash its face.
+function moves.otter(m, a)
+	local t, w, s = m.t + m.seed, m.walk, m.stride * 0.9
+	local still = 1 - w
+	local sit = settle(m, 4) * now(m, 11, 6)
+	local wash = sit * now(m, 2.4, 1.2)
+	local offset = CF(0, abs(sin(s)) * 0.34 * w + 0.18 * sit, 0) * pitch(cos(s) * 0.2 * w + 0.55 * sit)
+	a.legFL = step(s, 0.8 * w, 0.16 * w) * pitch(-0.55 * sit + 1.5 * wash + sin(t * 12) * 0.2 * wash)
+	a.legFR = step(s + 0.35, 0.8 * w, 0.16 * w) * pitch(-0.55 * sit + 1.5 * wash - sin(t * 12) * 0.2 * wash)
+	a.legBL = step(s + math.pi, 0.8 * w, 0.14 * w) * pitch(-0.3 * sit)
+	a.legBR = step(s + math.pi + 0.35, 0.8 * w, 0.14 * w) * pitch(-0.3 * sit)
+	a.head = A(-cos(s) * 0.18 * w - 0.45 * sit - 0.25 * wash, m.look * still, sin(t * 0.9) * 0.14 * still)
+	a.tail = A(-sin(s) * 0.3 * w + 0.4 * sit, sin(t * 2.4) * 0.3 * still, 0)
+	a.tail2 = A(-sin(s - 0.9) * 0.28 * w, sin(t * 2.4 - 1) * 0.3 * still, 0)
+	a.tail3 = A(-sin(s - 1.8) * 0.3 * w, sin(t * 2.4 - 2) * 0.32 * still, 0)
+	a.pendant = A(sin(s * 2) * 0.4 * w + sin(t * 1.8) * 0.04, 0, sin(s) * 0.3 * w)
+	return offset
+end
+
+-- Stands and swivels its head; takes off the moment you run and banks through turns.
+function moves.owl(m, a)
+	local t, w, s = m.t + m.seed, m.walk, m.stride
+	-- The stand-in owl has no legs to stand on: the server holds it aloft, so it keeps flapping.
+	if not m.sculpted then
+		a.head = A(sin(t * 1.7) * 0.06 * (1 - w), sin(t * 0.9) * 0.32 * (1 - w), sin(t * 0.55) * 0.08)
+		local flap = 0.55 + sin(t * (8 + w * 7)) * (0.42 + w * 0.4)
+		a.wingL, a.wingR = A(0, 0, -flap), A(0, 0, flap)
+		return CF(0, sin(t * 2.4) * 0.28, 0) * A(-0.3 * w, 0, clamp(m.turn * 0.12, -0.5, 0.5))
+	end
+	local fly = smooth((w - 0.3) / 0.45)
+	local hop = (1 - fly) * clamp(w * 3, 0, 1)
+	local still = 1 - clamp(w * 3, 0, 1)
+	local offset = CF(0, fly * (1.9 + sin(t * 9) * 0.16) + abs(sin(s * 1.6)) * 0.22 * hop, 0)
+		* A(-0.34 * fly, 0, sin(s * 1.6) * 0.16 * hop + clamp(m.turn * 0.12, -0.5, 0.5) * fly)
+	-- a slow swivel with the odd quick tilt
+	local swivel = sin(t * 0.55) + sin(t * 0.21) * 0.6
+	a.head = A(0.3 * fly, m.look * 0.6 * still + swivel * 0.7 * still, now(m, 5, 1.4) * 0.42 * still)
+	local ruffle = now(m, 8, 1.2) * still
+	local flap = 1.25 + sin(t * 13) * 0.75
+	local open = fly * flap + hop * 0.3 * abs(sin(s * 1.6)) + ruffle * (0.5 + sin(t * 30) * 0.18)
+	a.wingL = A(0, 0, -open)
+	a.wingR = A(0, 0, open)
+	a.legL = step(s * 1.6, 0.6 * hop, 0.14 * hop) * pitch(-1.1 * fly)
+	a.legR = step(s * 1.6 + math.pi, 0.6 * hop, 0.14 * hop) * pitch(-1.1 * fly)
+	return offset
+end
+
+-- A high-stepping prance with a swinging lantern; grazes, then looks up at you.
+function moves.deer(m, a)
+	local t, w, s = m.t + m.seed, m.walk, m.stride * 0.85
+	local still = 1 - w
+	local graze = settle(m, 4) * smooth(now(m, 10, 4.5) * 2.2)
+	local stamp = settle(m, 2) * now(m, 7, 0.9, 3)
+	a.legFL = step(s, 0.6 * w, 0.34 * w) * CF(0, stamp * 0.22, 0) * pitch(stamp * 0.6)
+	a.legBR = step(s, 0.55 * w, 0.24 * w)
+	a.legFR = step(s + math.pi, 0.6 * w, 0.34 * w)
+	a.legBL = step(s + math.pi, 0.55 * w, 0.24 * w)
+	local offset = CF(0, abs(sin(s)) * 0.3 * w, 0) * pitch(sin(s * 2) * 0.05 * w)
+	a.head = A(-0.95 * graze + sin(s * 2) * 0.09 * w + sin(t * 7) * 0.04 * graze, m.look * still * (1 - graze), sin(t * 0.6) * 0.1 * still * (1 - graze))
+	a.earL = A(0.3 * w, 0, -now(m, 3.7, 0.35) * 0.4)
+	a.earR = A(0.3 * w, 0, now(m, 5.3, 0.35, 2) * 0.4)
+	a.tail = A(-0.25 * w, sin(t * 11) * 0.45 * now(m, 3.3, 0.9) + sin(s) * 0.2 * w, 0)
+	a.lantern = A(sin(s * 2 - 0.8) * 0.45 * w + sin(t * 1.9) * 0.05 - 0.7 * graze, 0, sin(s - 0.5) * 0.35 * w + sin(t * 1.4) * 0.05)
+	return offset
+end
+
 function Pets.pose(species: string, m): (CFrame, { [string]: CFrame })
 	local angles: { [string]: CFrame } = {}
-	local offset = CFrame.identity
-	local t, walk, stride = m.t + m.seed, m.walk, m.stride
-	local still = 1 - walk
-	angles.head = A(sin(t * 1.7) * 0.06 * still, sin(t * 0.9) * 0.32 * still, sin(t * 0.55) * 0.08 * still)
-
-	if species == "owl" then
-		offset = CF(0, sin(t * 2.4) * 0.28, 0) * A(-0.3 * walk, 0, math.clamp(m.turn * 0.12, -0.5, 0.5))
-		local flap = 0.55 + sin(t * (8 + walk * 7)) * (0.42 + walk * 0.4)
-		angles.wingL, angles.wingR = A(0, 0, -flap), A(0, 0, flap)
-	elseif species == "hare" then
-		-- A hop: nose up on the way off the ground, down coming in.
-		local hop = abs(sin(stride * 0.8)) * walk
-		local tip = cos(stride * 0.8) * (if sin(stride * 0.8) >= 0 then 1 else -1)
-		offset = CF(0, hop * 1.2 + sin(t * 2.2) * 0.02 * still, 0) * A(tip * 0.28 * walk, 0, 0)
-		angles.ears = A(walk * 0.7 + sin(t * 1.3) * 0.1 * still, 0, sin(t * 2.1) * 0.06)
-		angles.tail = A(0, sin(t * 5) * 0.2, 0)
-		local kick = sin(stride * 1.6) * walk
-		angles.legFL, angles.legFR = A(hop * 0.9, 0, 0), A(hop * 0.9, 0, 0)
-		angles.legBL, angles.legBR = A(-hop * 0.8 + kick * 0.2, 0, 0), A(-hop * 0.8 + kick * 0.2, 0, 0)
-	else
-		local quick = if species == "otter" then 1.25 else 1
-		offset = CF(0, abs(sin(stride * quick)) * walk * (if species == "otter" then 0.16 else 0.24) + sin(t * 2.2) * 0.015 * still, 0)
-			* A(sin(stride * quick * 2) * 0.07 * walk, 0, sin(stride * quick) * 0.04 * walk)
-		trot(angles, stride * quick, walk, if species == "deer" then 0.6 else 0.7)
-		if species == "fox" then
-			angles.tail = A(-0.12 + sin(t * 2.5) * 0.08 + walk * 0.2, sin(t * 3 + stride * walk) * (0.3 + walk * 0.25), 0)
-			angles.tail2 = A(-0.1, sin(t * 3 - 1 + stride * walk) * 0.35, 0)
-		elseif species == "otter" then
-			angles.tail = A(0, sin(t * 2.6 + stride * walk) * 0.45, 0)
-			angles.tail2 = A(0, sin(t * 2.6 - 1 + stride * walk) * 0.35, 0)
-			angles.tail3 = A(0, 0, sin(t * 2.6 - 2) * 0.2)
-		else
-			angles.tail = A(0, sin(t * 7) * 0.2 * (0.3 + walk), 0)
+	m.idle = m.idle or 0
+	m.look = m.look or 0
+	local offset = (moves[species] or moves.fox)(m, angles)
+	offset *= CF(0, sin(m.t * 2.2 + m.seed) * 0.015 * (1 - m.walk), 0)
+	-- Blink now and then, twice in a row every so often.
+	local shut = now(m, 3.7, 0.16) > 0 or now(m, 11.3, 0.16, 0.3) > 0
+	angles.lids = if shut then CF(0, 0, -0.5) else CFrame.identity
+	-- The stand-in rabbit wears both ears on one joint.
+	angles.ears = angles.earL
+	local k = m.scale or 1
+	if k ~= 1 then
+		local function fit(cf: CFrame): CFrame
+			return CF(cf.Position * k) * cf.Rotation
+		end
+		offset = fit(offset)
+		for name, cf in angles do
+			angles[name] = fit(cf)
 		end
 	end
 	return offset, angles

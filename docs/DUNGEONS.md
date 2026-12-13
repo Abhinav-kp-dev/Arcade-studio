@@ -44,7 +44,7 @@ If everyone falls, you return to the last door you passed and the boss recovers 
 | | Crypt (E) | Archive (D) | Rootvault (C) |
 |---|---|---|---|
 | Guardians | Bell bats, stonelings | Lantern wisps, jar crabs | Sporelings, rootlings |
-| Boss | The Bellkeeper | The Archivist | The Elderwood Stag |
+| Boss | The Bellkeeper | The Archivist | Ruin Stagguard |
 | Boss health (solo) | 800 | 1800 | 3000 |
 | Boss damage (of your 100) | 13 | 20 | 28 |
 | Warning before a blow | about 1.4 s | about 1.1 s | about 0.9 s |
@@ -61,3 +61,34 @@ A bought sword (tiers 4 and 5) makes the D and C dungeons quicker. It cannot ski
 
 Five spirits to choose from: flame fox, sprout rabbit, tide otter, moon owl and lantern deer.
 They all have the same gift.
+
+## How the dungeons look
+
+All three are built from the same stonework: block walls with timber posts and beams, flagstones,
+hanging lanterns, fire braziers, long banners, crystals, water troughs behind wooden fences,
+barrels and crates, and an open roof with vines. Each has its own colours and emblem, so you know
+where you are at a glance.
+
+| | Bellkeeper's Crypt | Drowned Lantern Archive | Rainwood Rootvault |
+|---|---|---|---|
+| Stone | warm grey cut blocks | blue-green, water-stained | mossy grey, broken by roots |
+| Light | orange | teal and amber | gold and violet |
+| Banners | blue with gold | teal with gold | red with gold |
+| Emblem | crystal cluster | lantern | stag head |
+| Door | a great round arch in a cliff, rune pillars, waterfall, stone aqueduct | the sunken hall's arch | a gabled stone door under the oldest tree, roots veined violet |
+
+**The Missing Marker lies north and A Light in the Rain lies west**, so the north door (the Crypt)
+takes the crystal emblem, and the Rainwood door (the Rootvault) takes the stag.
+
+## The two new guardians
+
+- **The Bellkeeper** is now a stone golem knight: grey armour with gold trim, a crowned helm with
+  burning eyes, red scarf and cape, a blue tabard with the crystal, a little bell at its belt, and
+  a great war hammer. The hammer rests on the ground, goes back over its head before a slam, and
+  swings across on a sweep.
+- **The Ruin Stagguard** (the Rootvault boss) is a stag centaur of stone and gold: four armoured
+  legs, a standing chest, golden antlers, a segmented tail and a long antlered staff, standing on
+  a rune circle. It sweeps with the staff, lowers it to charge, raises it to burst roots, and
+  rears up before it stamps.
+
+Their health, damage, warnings and moves are unchanged, so the difficulty of each rank is too.

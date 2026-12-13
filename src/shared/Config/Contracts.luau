@@ -66,8 +66,8 @@ return {
 		Loot = { wood = 10, leaf = 8, husk = 6 },
 		Lines = {
 			Enter = { { "Captain Mira", "Orin would not come down here. Stay close to your spirit." } },
-			Boss = { { "The Elderwood Stag", "(The roots move. It lowers its antlers.)" } },
-			Fall = { { "The Elderwood Stag", "(The green light in its chest burns steady again.)" } },
+			Boss = { { "Ruin Stagguard", "(Stone grinds. It levels its antlered staff.)" } },
+			Fall = { { "Ruin Stagguard", "(The violet light in its chest burns steady again.)" } },
 		},
 	},
 }

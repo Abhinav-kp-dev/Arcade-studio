@@ -40,7 +40,7 @@ local specs = {}
 
 ---------------------------------------------------------------- Bellkeeper's Crypt
 function specs.bellbat()
-	local hide, inner, bronze, glow = C(78, 62, 104), C(150, 100, 140), C(184, 134, 64), C(236, 150, 255)
+	local hide, inner, bronze, glow = C(100, 96, 112), C(150, 128, 132), C(196, 148, 70), C(255, 168, 54)
 	local body = {
 		E(V(1.5, 1.5, 1.3), V(0, 0.2, 0), hide),
 		E(V(0.3, 0.36, 0.12), V(-0.3, 0.34, -0.62), glow, NEON),
@@ -61,10 +61,10 @@ function specs.bellbat()
 		local s = v[2]
 		local parts = {
 			B(V(1.9, 0.16, 0.18), CF(s * 0.95, 0.12, -0.3) * A(0, 0, s * 0.16), hide),
-			B(V(1.7, 0.08, 0.9), CF(s * 0.9, 0.02, 0.1) * A(0, 0, s * 0.12), C(104, 74, 128), FABRIC),
+			B(V(1.7, 0.08, 0.9), CF(s * 0.9, 0.02, 0.1) * A(0, 0, s * 0.12), C(92, 82, 104), FABRIC),
 		}
 		for i = 0, 2 do
-			add(parts, E(V(0.55, 0.08, 0.7), V(s * (0.45 + i * 0.6), -0.04 + i * 0.1, 0.52), C(104, 74, 128), FABRIC))
+			add(parts, E(V(0.55, 0.08, 0.7), V(s * (0.45 + i * 0.6), -0.04 + i * 0.1, 0.52), C(92, 82, 104), FABRIC))
 		end
 		table.insert(rig, J(v[1], "body", V(s * 0.65, 0.3, 0), parts))
 	end
@@ -72,7 +72,7 @@ function specs.bellbat()
 end
 
 function specs.stoneling()
-	local stone, pale, band, glow = C(112, 104, 128), C(140, 132, 156), C(196, 156, 92), C(190, 120, 255)
+	local stone, pale, band, glow = C(124, 124, 132), C(156, 154, 160), C(216, 172, 84), C(255, 164, 52)
 	local rig = {
 		J("hips", nil, V(0, 1.4, 0), { B(V(1.8, 0.7, 1.3), V(0, 0, 0), stone, SLATE) }),
 		J("torso", "hips", V(0, 0.3, 0), {
@@ -106,53 +106,137 @@ function specs.stoneling()
 	return rig
 end
 
+-- A stone golem knight: crowned helm, red scarf and cape, blue tabard with the crystal, and a
+-- war hammer. Stands about fourteen studs.
 function specs.bellkeeper()
-	local stone, pale, bronze, gold, cloth, glow = C(108, 100, 128), C(140, 130, 156), C(164, 112, 56), C(212, 168, 86), C(94, 54, 130), C(188, 110, 255)
+	local stone, pale, dark = C(146, 146, 154), C(178, 176, 180), C(96, 96, 110)
+	local gold, red, blue = C(222, 176, 82), C(172, 46, 42), C(46, 74, 158)
+	local eye, gem, black = C(255, 168, 44), C(255, 200, 76), C(30, 26, 34)
+	local DIAMOND = A(0, 0, math.pi / 4)
+	-- The crystal mark: three shards over a bar, facing -Z.
+	local function mark(list, at: CFrame, k: number)
+		add(list,
+			B(V(0.42, 1.25, 0.14) * k, at * CF(0, 0.15 * k, 0), gem, NEON),
+			B(V(0.3, 0.3, 0.14) * k, at * CF(0, 0.78 * k, 0) * DIAMOND, gem, NEON),
+			B(V(0.28, 0.85, 0.12) * k, at * CF(-0.48 * k, -0.05 * k, 0) * A(0, 0, 0.45), gem, NEON),
+			B(V(0.28, 0.85, 0.12) * k, at * CF(0.48 * k, -0.05 * k, 0) * A(0, 0, -0.45), gem, NEON),
+			B(V(1.45, 0.18, 0.16) * k, at * CF(0, -0.55 * k, 0), gem, NEON)
+		)
+	end
+
 	local torso = {
-		-- the cracked bell that is its body
-		D(1.3, 7.4, V(0, 0.8, 0), gold, METAL),
-		D(3.4, 6.6, V(0, 3, 0), bronze, METAL),
-		E(V(6.6, 4.2, 6.6), V(0, 4.6, 0), bronze, METAL),
-		D(0.5, 6.9, V(0, 4.3, 0), gold, METAL),
-		D(0.6, 2.4, V(0, 6.8, 0), gold, METAL),
-		E(V(6, 2, 6), V(0, 0.2, 0), glow, Enum.Material.ForceField),
-		E(V(2.4, 0.8, 0.5), V(0, 0.55, -3.6), glow, NEON, { light = true }),
-		B(V(0.26, 2.4, 0.3), CF(-0.6, 4.6, -3.18) * A(-0.2, 0, 0.45), C(40, 24, 56), SLATE),
-		B(V(0.26, 1.7, 0.3), CF(-0.25, 3.0, -3.34) * A(0, 0, -0.5), C(40, 24, 56), SLATE),
-		B(V(0.2, 1.2, 0.3), CF(-0.62, 2.0, -3.34) * A(0, 0, 0.3), glow, NEON),
-		B(V(1.5, 1.5, 0.3), CF(1.3, 3.2, -3.2) * A(0, -0.38, math.pi / 4), gold, METAL),
-		B(V(0.5, 1.9, 0.34), CF(1.34, 3.2, -3.28) * A(0, -0.38, 0), gold, METAL),
+		B(V(3.2, 1.6, 2.4), V(0, 0.6, 0), dark, SLATE),
+		B(V(3.6, 0.65, 2.75), V(0, 1.25, 0), gold, METAL),
+		B(V(1.0, 0.85, 0.3), V(0, 1.25, -1.45), gold, METAL),
+		B(V(4.6, 1.3, 3), V(0, 2.1, 0), stone, SLATE),
+		B(V(6.2, 2.9, 3.6), V(0, 4.1, 0), stone, SLATE),
+		B(V(5.3, 0.9, 3.2), V(0, 5.9, 0), pale, SLATE),
+		B(V(6.4, 0.36, 3.8), V(0, 5.3, 0), gold, METAL),
+		-- breast plates and the crest on them
+		B(V(2.6, 2.1, 0.4), CF(-1.45, 4.1, -1.9) * A(0, 0.12, 0), pale, SLATE),
+		B(V(2.6, 2.1, 0.4), CF(1.45, 4.1, -1.9) * A(0, -0.12, 0), pale, SLATE),
+		B(V(1.9, 1.9, 0.35), CF(0, 4.15, -2.05) * DIAMOND, gold, METAL),
+		-- red scarf, wound high, with one end flung over the back
+		B(V(4.4, 0.95, 3.4), V(0, 6.45, 0), red, FABRIC),
+		B(V(3.4, 0.6, 0.5), CF(0, 5.9, -1.75) * A(0, 0, 0.06), red, FABRIC),
+		B(V(1.3, 2.6, 0.3), CF(1.9, 5, 2.1) * A(0.25, 0, -0.35), red, FABRIC),
+		-- the tabard
+		B(V(2.5, 4, 0.24), V(0, -0.75, -1.55), blue, FABRIC),
+		B(V(0.22, 4, 0.28), V(-1.18, -0.75, -1.56), gold, METAL),
+		B(V(0.22, 4, 0.28), V(1.18, -0.75, -1.56), gold, METAL),
+		B(V(2.6, 0.28, 0.3), V(0, -2.75, -1.56), gold, METAL),
+		B(V(1.6, 1.6, 0.2), CF(0, -2.8, -1.53) * DIAMOND, blue, FABRIC),
+		-- the little bell it keeps at its belt
+		D(0.8, 0.95, V(1.95, 0.35, -1.35), C(188, 132, 62), METAL),
+		E(V(0.95, 0.8, 0.95), V(1.95, 0.8, -1.35), C(188, 132, 62), METAL),
+		D(0.18, 1.2, V(1.95, -0.05, -1.35), gold, METAL),
 	}
+	mark(torso, CF(0, 4.15, -2.3), 1.1)
+	mark(torso, CF(0, -0.55, -1.72), 0.95)
+
+	local head = {
+		B(V(2.5, 2.3, 2.4), V(0, 1.35, 0), stone, SLATE),
+		B(V(2.1, 0.55, 2), V(0, 2.75, 0), pale, SLATE),
+		B(V(2.75, 0.5, 2.65), V(0, 2.25, 0), gold, METAL),
+		B(V(2.05, 0.75, 0.2), V(0, 1.45, -1.22), black, SMOOTH),
+		E(V(0.52, 0.34, 0.16), V(-0.5, 1.45, -1.34), eye, NEON, { light = true }),
+		E(V(0.52, 0.34, 0.16), V(0.5, 1.45, -1.34), eye, NEON),
+		B(V(0.34, 1.5, 0.34), V(0, 0.95, -1.35), gold, METAL),
+		B(V(2.2, 0.55, 0.3), V(0, 0.35, -1.15), dark, SLATE),
+		B(V(0.4, 1.7, 2.5), V(-1.35, 1.2, 0), dark, SLATE),
+		B(V(0.4, 1.7, 2.5), V(1.35, 1.2, 0), dark, SLATE),
+	}
+	for i = -2, 2 do
+		local tall = if i == 0 then 0.75 else (if abs(i) == 2 then 0.62 else 0.45)
+		add(head, B(V(tall, tall, 0.3), CF(i * 0.58, 2.55 + tall * 0.3, -1.25) * DIAMOND, gold, METAL))
+	end
+	add(head, E(V(0.4, 0.55, 0.2), V(0, 2.3, -1.4), gem, NEON))
+
+	local cape = {
+		B(V(5.2, 3.6, 0.28), CF(0, -1.7, 0.25) * A(-0.1, 0, 0), red, FABRIC),
+		B(V(5.6, 3.6, 0.28), CF(0, -5, 0.75) * A(-0.2, 0, 0), C(148, 36, 36), FABRIC),
+		B(V(5.6, 0.3, 0.34), CF(0, -6.55, 1.08) * A(-0.2, 0, 0), gold, METAL),
+	}
+	for i = -2, 2 do
+		add(cape, B(V(0.8, 0.8, 0.22), CF(i * 1.12, -6.85, 1.15) * DIAMOND, C(148, 36, 36), FABRIC))
+	end
+
 	local rig = {
-		J("hips", nil, V(0, 4, 0), { B(V(3.6, 1.2, 2.6), V(0, 0, 0), stone, SLATE), D(0.9, 2.2, V(0, 0.7, 0), pale, SLATE) }),
+		J("hips", nil, V(0, 5, 0), { B(V(3.4, 1.4, 2.5), V(0, -0.1, 0), dark, SLATE), B(V(3.6, 0.3, 2.7), V(0, -0.75, 0), gold, METAL) }),
 		J("torso", "hips", V(0, 0.5, 0), torso),
-		J("head", "torso", V(0, 7.2, 0), {
-			B(V(0.5, 1.6, 0.6), V(-0.8, 0.7, 0), bronze, METAL),
-			B(V(0.5, 1.6, 0.6), V(0.8, 0.7, 0), bronze, METAL),
-			B(V(2.1, 0.55, 0.6), V(0, 1.55, 0), bronze, METAL),
-		}),
+		J("head", "torso", V(0, 6.3, -0.2), head),
+		J("cape", "torso", V(0, 6, 1.9), cape),
 	}
 	for _, v in { { "armL", -1 }, { "armR", 1 } } do
 		local s = v[2]
-		table.insert(rig, J(v[1], "torso", V(s * 3.8, 4.2, 0), {
-			B(V(2.6, 2, 3), CF(s * 0.4, 0.5, 0) * A(0, 0, -s * 0.25), pale, SLATE),
-			B(V(2.75, 0.4, 3.15), CF(s * 0.4, -0.45, 0) * A(0, 0, -s * 0.25), gold, METAL),
-			B(V(0.2, 3.4, 1.9), V(s * 1.75, -1.4, 0), cloth, FABRIC),
-			B(V(0.25, 0.9, 0.9), CF(s * 1.82, -1.2, 0) * A(math.pi / 4, 0, 0), gold, METAL),
-			B(V(1.2, 2.2, 1.4), V(s * 0.3, -1.6, 0), stone, SLATE),
-			B(V(2.1, 2, 2.3), V(s * 0.4, -3.4, -0.2), pale, SLATE),
-			B(V(2.25, 0.4, 2.45), V(s * 0.4, -2.6, -0.2), gold, METAL),
+		local shoulder = CF(s * 0.55, 0.5, 0) * A(0, 0, -s * 0.22)
+		table.insert(rig, J(v[1], "torso", V(s * 3.7, 4.9, 0), {
+			B(V(2.9, 2, 3.4), shoulder, pale, SLATE),
+			B(V(2.2, 0.8, 2.8), shoulder * CF(0, 1.25, 0), stone, SLATE),
+			B(V(3.05, 0.42, 3.55), shoulder * CF(0, -1.05, 0), gold, METAL),
+			B(V(1.1, 1.1, 0.3), shoulder * CF(0, 0, -1.8) * DIAMOND, gold, METAL),
+			E(V(0.5, 0.5, 0.2), shoulder * CF(0, 0, -2), gem, NEON),
+			B(V(1.35, 2, 1.5), V(s * 0.4, -1.6, 0), dark, SLATE),
+			B(V(2, 2.3, 2.2), V(s * 0.45, -3.6, -0.2), stone, SLATE),
+			B(V(2.2, 0.4, 2.4), V(s * 0.45, -2.7, -0.2), gold, METAL),
+			B(V(2.2, 0.4, 2.4), V(s * 0.45, -4.55, -0.2), gold, METAL),
+			B(V(1.7, 1.3, 1.8), V(s * 0.45, -5.3, -0.3), pale, SLATE),
 		}))
 	end
 	for _, v in { { "legL", -1 }, { "legR", 1 } } do
 		local s = v[2]
-		table.insert(rig, J(v[1], "hips", V(s * 1.6, -0.4, 0), {
-			B(V(1.5, 1.8, 1.7), V(0, -0.9, 0), stone, SLATE),
-			D(0.8, 1.8, V(0, -1.9, 0), gold, METAL),
-			B(V(2.3, 1.6, 2.9), V(0, -2.8, -0.2), pale, SLATE),
-			B(V(2.45, 0.35, 3.05), V(0, -3.4, -0.2), gold, METAL),
+		table.insert(rig, J(v[1], "hips", V(s * 1.45, -0.5, 0), {
+			B(V(1.7, 1.9, 1.9), V(0, -0.9, 0), stone, SLATE),
+			B(V(2, 0.9, 0.7), CF(0, -2, -0.9) * A(-0.25, 0, 0), gold, METAL),
+			B(V(1.9, 1.7, 2.1), V(0, -2.75, 0), pale, SLATE),
+			B(V(2.35, 1.2, 3.1), V(0, -3.9, -0.3), stone, SLATE),
+			B(V(2.5, 0.35, 3.25), V(0, -4.35, -0.3), gold, METAL),
 		}))
 	end
+
+	-- The hammer, held in the right hand: the haft runs forward and down from the fist.
+	local along = CFrame.lookAt(V(0, 0, 0), V(0, -0.85, -0.53))
+	local function on(distance: number, offset: CFrame?): CFrame
+		return along * CF(0, 0, -distance) * (offset or CFrame.identity)
+	end
+	local hammer = {
+		B(V(0.62, 0.62, 8), on(2.4), C(104, 70, 46), WOOD),
+		B(V(0.82, 0.82, 0.5), on(-1.6), gold, METAL),
+		B(V(0.86, 0.86, 0.4), on(1.4), gold, METAL),
+		B(V(3, 4.4, 2.9), on(6.4), stone, SLATE),
+		B(V(3.3, 0.7, 3.2), on(6.4, CF(0, 2.35, 0)), dark, SLATE),
+		B(V(3.3, 0.7, 3.2), on(6.4, CF(0, -2.35, 0)), dark, SLATE),
+		B(V(3.25, 0.5, 3.15), on(6.4, CF(0, 1.4, 0)), gold, METAL),
+		B(V(3.25, 0.5, 3.15), on(6.4, CF(0, -1.4, 0)), gold, METAL),
+		B(V(0.7, 0.9, 0.9), on(8), gold, METAL),
+	}
+	for _, side in { -1, 1 } do
+		add(hammer,
+			B(V(0.2, 1.7, 1.7), on(6.4, CF(side * 1.55, 0, 0) * A(math.pi / 4, 0, 0)), gold, METAL),
+			B(V(0.2, 0.85, 0.85), on(6.4, CF(side * 1.7, 0, 0) * A(math.pi / 4, 0, 0)), gem, NEON)
+		)
+	end
+	table.insert(rig, J("hammer", "armR", V(0.45, -5.3, -0.3), hammer))
 	return rig
 end
 
@@ -373,65 +457,165 @@ function specs.rootling()
 	return rig
 end
 
+-- The Ruin Stagguard: a stag centaur of stone and gold with an antlered staff, standing on a
+-- rune circle.
 function specs.stag()
-	local bark, pale, moss, deep, glow, gold, stone = C(116, 86, 60), C(152, 118, 82), C(94, 136, 58), C(70, 104, 46), C(150, 255, 130), C(196, 160, 84), C(108, 100, 88)
-	local function branch(list, from: Vector3, to: Vector3, thick: number, color: Color3?)
-		add(list, B(V(thick, thick, (to - from).Magnitude + thick * 0.6), CFrame.lookAt((from + to) / 2, to), color or bark, WOOD))
+	local stone, pale, dark = C(146, 140, 128), C(178, 170, 154), C(94, 88, 80)
+	local gold, red, moss = C(224, 178, 78), C(168, 44, 40), C(96, 134, 58)
+	local eye, gem, rune = C(255, 214, 96), C(190, 120, 255), C(178, 108, 255)
+	local wood = C(96, 68, 44)
+	local DIAMOND = A(0, 0, math.pi / 4)
+	local function rod(list, from: Vector3, to: Vector3, thick: number, color: Color3, material: Enum.Material?)
+		add(list, B(V(thick, thick, (to - from).Magnitude + thick * 0.5), CFrame.lookAt((from + to) / 2, to), color, material or METAL))
 	end
-	local function clump(list, at: Vector3, s: number, color: Color3?)
-		add(list, E(V(1.5, 0.9, 1.5) * s, at, color or moss, GRASS))
-	end
-	local body = {
-		E(V(5.4, 5, 8.6), V(0, 0, 0.4), bark, WOOD),
-		E(V(5.8, 5.4, 4), V(0, 0.4, -2.4), pale, WOOD),
-		-- the heart crystal in its chest
-		B(V(2.2, 2.2, 0.7), CF(0, -0.2, -4.3) * A(0, 0, math.pi / 4), gold, METAL),
-		E(V(1.9, 2.4, 1.2), V(0, -0.2, -4.45), glow, NEON, { light = true }),
-	}
-	for _, v in { { 0, 2.9, -2.2, 2.6 }, { -1.6, 2.6, -0.8, 2 }, { 1.6, 2.5, 0, 2.2 }, { 0, 2.8, 1.6, 2.4 }, { -1.4, 2.2, 3, 1.8 }, { 1.2, 2.3, 3.4, 1.6 }, { -2.7, 1.2, -2.6, 1.6 }, { 2.7, 1.2, -2.6, 1.6 } } do
-		clump(body, V(v[1], v[2], v[3]), v[4])
-	end
-	for i = 0, 11 do
-		local s, z = if i % 2 == 0 then -1 else 1, -3.6 + (i // 2) * 1.5
-		add(body, E(V(0.5, 1.8 + (i % 3) * 0.5, 0.8), CF(s * 2.75, 0.2, z) * A(0, 0, s * 0.2), deep, GRASS))
-	end
-	local head = {
-		E(V(2.4, 4, 2.6), CF(0, 1.2, -0.3) * A(-0.5, 0, 0), bark, WOOD),
-		E(V(2.6, 2.4, 3), V(0, 3, -1.6), pale, WOOD),
-		E(V(1.5, 1.2, 2), V(0, 2.4, -3.1), bark, WOOD),
-		E(V(0.6, 0.4, 0.4), V(0, 2.6, -4.05), C(48, 34, 26)),
-		E(V(0.55, 0.34, 0.2), V(-0.95, 3.3, -2.95), glow, NEON),
-		E(V(0.55, 0.34, 0.2), V(0.95, 3.3, -2.95), glow, NEON),
-	}
-	clump(head, V(0, 4.2, -1.4), 1.3)
-	clump(head, V(0, 1.2, -1.4), 1.6, deep)
-	for _, s in { -1, 1 } do
-		add(head, E(V(1.7, 0.8, 0.4), CF(s * 1.9, 3.6, -0.8) * A(0, 0, s * 0.5), pale, WOOD))
-		local root, mid, high, tip = V(s * 0.8, 4.1, -1.2), V(s * 2.6, 5.8, -0.8), V(s * 4.6, 6.6, -0.6), V(s * 5.8, 8.2, -0.9)
-		branch(head, root, mid, 0.85)
-		branch(head, mid, high, 0.65)
-		branch(head, high, tip, 0.45)
-		branch(head, mid, V(s * 2.4, 8.4, -0.6), 0.5)
-		branch(head, V(s * 2.4, 8.4, -0.6), V(s * 3.4, 9.4, -0.9), 0.34)
-		branch(head, high, V(s * 6.4, 6.4, -0.4), 0.4)
-		branch(head, V(s * 1.5, 4.8, -1.1), V(s * 1.6, 6.4, -2.2), 0.4)
-		for _, at in { V(s * 4.4, 6, -0.6), V(s * 6, 6, -0.4), V(s * 2.9, 5.4, -0.8) } do
-			add(head, E(V(0.6, 2.2, 0.6), at - V(0, 0.9, 0), moss, GRASS))
+	-- The stag's head in gold, the mark on every cloth it wears; faces -Z.
+	local function mark(list, at: CFrame, k: number)
+		add(list,
+			B(V(0.55, 0.55, 0.14) * k, at * CF(0, -0.2 * k, 0) * DIAMOND, gold, NEON),
+			B(V(0.28, 0.55, 0.14) * k, at * CF(0, -0.6 * k, 0), gold, NEON)
+		)
+		for _, s in { -1, 1 } do
+			add(list,
+				B(V(0.16, 0.95, 0.12) * k, at * CF(s * 0.42 * k, 0.3 * k, 0) * A(0, 0, -s * 0.6), gold, NEON),
+				B(V(0.14, 0.65, 0.12) * k, at * CF(s * 0.82 * k, 0.72 * k, 0) * A(0, 0, -s * 0.15), gold, NEON),
+				B(V(0.13, 0.45, 0.12) * k, at * CF(s * 0.34 * k, 0.72 * k, 0) * A(0, 0, s * 0.35), gold, NEON)
+			)
 		end
-		clump(head, tip, 0.8)
-		clump(head, V(s * 3.4, 9.4, -0.9), 0.7)
 	end
-	local rig = {
-		J("body", nil, V(0, 7, 0), body),
-		J("head", "body", V(0, 0.8, -3.6), head),
-		J("tail", "body", V(0, 0.8, 4.4), { E(V(1.4, 2.2, 1.2), CF(0, 0.2, 0.3) * A(0.6, 0, 0), deep, GRASS) }),
+
+	local body = {
+		B(V(4.4, 3.6, 6.8), V(0, 0, 1.2), stone, SLATE),
+		B(V(3.8, 0.8, 6.4), V(0, 2.1, 1.3), pale, SLATE),
+		B(V(3.6, 1, 5.6), V(0, -2, 1.3), dark, SLATE),
+		E(V(4.9, 4.4, 3.6), V(0, 0.2, -2), pale, SLATE),
+		E(V(4.6, 4.2, 3.4), V(0, 0.2, 4), stone, SLATE),
+		B(V(4.7, 0.4, 7), V(0, 0.9, 1.2), gold, METAL),
+		B(V(4.6, 0.3, 6.6), V(0, -1.6, 1.3), gold, METAL),
+		B(V(2.1, 2.1, 0.4), CF(0, 0.2, -3.85) * DIAMOND, gold, METAL),
+		E(V(1, 1.3, 0.5), V(0, 0.2, -4.1), gem, NEON, { light = true }),
+		E(V(1.8, 0.8, 2.2), V(-1.2, 2.5, 3.4), moss, GRASS),
+		E(V(1.4, 0.6, 1.6), V(1.4, 2.4, -0.2), moss, GRASS),
 	}
-	for _, v in { { "legFL", -1, -2.4 }, { "legFR", 1, -2.4 }, { "legBL", -1, 3 }, { "legBR", 1, 3 } } do
-		table.insert(rig, J(v[1], "body", V(v[2] * 2.1, -1.2, v[3]), {
-			E(V(1.8, 3.4, 2.1), V(0, -1.2, 0), bark, WOOD),
-			B(V(1.2, 2.8, 1.3), V(0, -3.6, 0.1), pale, WOOD),
-			E(V(1.9, 1.3, 2), V(0, -4.5, 0), moss, GRASS),
-			B(V(1.7, 0.8, 2), V(0, -5.4, -0.2), stone, SLATE),
+	for _, s in { -1, 1 } do
+		local side = CF(s * 2.32, -0.2, 1) * A(0, -s * math.pi / 2, 0)
+		add(body,
+			B(V(3.4, 3.6, 0.2), side, red, FABRIC),
+			B(V(3.5, 0.26, 0.26), side * CF(0, -1.75, -0.02), gold, METAL),
+			B(V(1.5, 1.5, 0.18), side * CF(-0.8, -1.9, 0.01) * DIAMOND, red, FABRIC),
+			B(V(1.5, 1.5, 0.18), side * CF(0.8, -1.9, 0.01) * DIAMOND, red, FABRIC)
+		)
+		mark(body, side * CF(0, 0, -0.2), 1.6)
+	end
+
+	local torso = {
+		B(V(2.6, 1.6, 2.2), V(0, 0.7, 0), dark, SLATE),
+		B(V(3, 0.55, 2.5), V(0, 1.4, 0), gold, METAL),
+		B(V(3.9, 2.8, 2.8), V(0, 2.9, 0), stone, SLATE),
+		B(V(3.4, 0.7, 2.4), V(0, 4.5, 0), pale, SLATE),
+		B(V(1.8, 1.7, 0.35), CF(-1, 3.1, -1.5) * A(0, 0.12, 0), pale, SLATE),
+		B(V(1.8, 1.7, 0.35), CF(1, 3.1, -1.5) * A(0, -0.12, 0), pale, SLATE),
+		B(V(4.1, 0.34, 3), V(0, 4.15, 0), gold, METAL),
+		E(V(0.9, 1.15, 0.45), V(0, 3, -1.75), gem, NEON),
+		B(V(2.1, 3.4, 0.22), V(0, -0.1, -1.7), red, FABRIC),
+		B(V(0.2, 3.4, 0.26), V(-1, -0.1, -1.71), gold, METAL),
+		B(V(0.2, 3.4, 0.26), V(1, -0.1, -1.71), gold, METAL),
+		B(V(1.3, 1.3, 0.18), CF(0, -1.75, -1.68) * DIAMOND, red, FABRIC),
+	}
+	mark(torso, CF(0, -0.1, -1.86), 1)
+
+	local head = {
+		E(V(1.9, 2.4, 1.9), CF(0, 0.3, 0.1) * A(-0.25, 0, 0), stone, SLATE),
+		B(V(2.3, 2, 2.3), V(0, 1.6, -0.5), pale, SLATE),
+		B(V(1.4, 1.1, 1.9), CF(0, 1.05, -2) * A(0.14, 0, 0), stone, SLATE),
+		B(V(0.9, 0.55, 0.5), V(0, 1, -3), dark, SLATE),
+		B(V(0.55, 1.9, 0.2), CF(0, 2, -1.75) * A(-0.2, 0, 0), gold, METAL),
+		E(V(0.5, 0.34, 0.2), V(-0.72, 1.85, -1.68), eye, NEON, { light = true }),
+		E(V(0.5, 0.34, 0.2), V(0.72, 1.85, -1.68), eye, NEON),
+		B(V(2.45, 0.35, 2.45), V(0, 2.55, -0.5), gold, METAL),
+	}
+	for _, s in { -1, 1 } do
+		add(head, E(V(0.55, 1.5, 0.3), CF(s * 1.6, 2.2, 0) * A(0, 0, -s * 1.15), stone, SLATE))
+		local root, mid, high, tip = V(s * 0.8, 2.7, -0.4), V(s * 2.3, 4.2, 0), V(s * 4, 4.9, 0.2), V(s * 4.9, 6.6, -0.2)
+		rod(head, root, mid, 0.62, gold)
+		rod(head, mid, high, 0.5, gold)
+		rod(head, high, tip, 0.36, gold)
+		rod(head, mid, V(s * 2, 6.3, -0.2), 0.4, gold)
+		rod(head, V(s * 2, 6.3, -0.2), V(s * 2.7, 7.2, -0.6), 0.26, gold)
+		rod(head, high, V(s * 5.6, 5, -0.2), 0.3, gold)
+		rod(head, V(s * 1.5, 3.4, -0.3), V(s * 1.3, 5, -1.4), 0.3, gold)
+	end
+
+	-- a tail of jointed stone, curling down and up again, ending in a crystal
+	local tail = {}
+	local at = V(0, 0, 0)
+	for i, step in { V(0, -0.3, 1.1), V(0, -0.8, 0.9), V(0, -0.9, 0.5), V(0, -0.5, 0.9), V(0, 0.2, 1) } do
+		local w = 1.5 - i * 0.2
+		add(tail,
+			B(V(w, w, step.Magnitude + 0.1), CFrame.lookAt(at + step / 2, at + step), if i % 2 == 0 then pale else stone, SLATE),
+			E(V(1, 1, 1) * (w + 0.12), at + step, gold, METAL)
+		)
+		at += step
+	end
+	add(tail, E(V(0.6, 1.3, 0.6), CF(at + V(0, 0.2, 0.5)) * A(0.9, 0, 0), gem, NEON))
+
+	-- the rune circle it stands on
+	local circle = {}
+	for i = 0, 23 do
+		local a = i / 24 * math.pi * 2
+		add(circle, B(V(2, 0.1, 0.28), CF(math.cos(a) * 7.4, 0, math.sin(a) * 7.4) * A(0, -a + math.pi / 2, 0), rune, NEON))
+		if i % 3 == 0 then
+			add(circle, B(V(0.8, 0.12, 0.8), CF(math.cos(a) * 6.2, 0, math.sin(a) * 6.2) * A(0, -a + math.pi / 4, 0), rune, NEON))
+		end
+	end
+
+	local rig = {
+		J("rune", nil, V(0, 0.15, 0), circle),
+		J("body", nil, V(0, 6, 0), body),
+		J("torso", "body", V(0, 1.6, -2.6), torso),
+		J("head", "torso", V(0, 4.9, -0.1), head),
+		J("tail", "body", V(0, 1, 5.4), tail),
+	}
+	for _, v in { { "armL", -1 }, { "armR", 1 } } do
+		local s = v[2]
+		table.insert(rig, J(v[1], "torso", V(s * 2.4, 3.8, 0), {
+			B(V(2, 1.5, 2.3), CF(s * 0.35, 0.3, 0) * A(0, 0, -s * 0.3), pale, SLATE),
+			B(V(2.15, 0.34, 2.45), CF(s * 0.35, -0.5, 0) * A(0, 0, -s * 0.3), gold, METAL),
+			B(V(1.05, 1.8, 1.15), V(s * 0.4, -1.3, 0), dark, SLATE),
+			B(V(1.35, 1.9, 1.45), V(s * 0.45, -3, -0.15), stone, SLATE),
+			B(V(1.5, 0.34, 1.6), V(s * 0.45, -2.3, -0.15), gold, METAL),
+			B(V(1.2, 1, 1.25), V(s * 0.45, -4.3, -0.25), pale, SLATE),
+		}))
+	end
+
+	-- the staff: a long shaft crowned with a stag's skull, antlers and a crystal
+	local staff = {
+		B(V(0.45, 12.6, 0.45), V(0, 2.1, 0), wood, WOOD),
+		B(V(0.65, 0.35, 0.65), V(0, -4.2, 0), gold, METAL),
+		B(V(0.7, 0.4, 0.7), V(0, 1.2, 0), gold, METAL),
+		B(V(0.7, 0.4, 0.7), V(0, -1.2, 0), gold, METAL),
+		B(V(1.1, 1.3, 0.8), V(0, 8.8, 0), pale, SLATE),
+		B(V(0.6, 0.8, 0.5), V(0, 8, -0.25), pale, SLATE),
+		E(V(0.22, 0.22, 0.12), V(-0.28, 8.9, -0.44), eye, NEON),
+		E(V(0.22, 0.22, 0.12), V(0.28, 8.9, -0.44), eye, NEON),
+		E(V(0.75, 1.3, 0.75), V(0, 10.5, 0), gem, NEON, { light = true }),
+	}
+	for _, s in { -1, 1 } do
+		rod(staff, V(s * 0.4, 9.2, 0), V(s * 1.6, 10.2, 0), 0.32, gold)
+		rod(staff, V(s * 1.6, 10.2, 0), V(s * 1.9, 11.8, 0), 0.24, gold)
+		rod(staff, V(s * 1.6, 10.2, 0), V(s * 2.6, 10.4, 0), 0.2, gold)
+		rod(staff, V(s * 0.9, 9.65, 0), V(s * 0.8, 11.1, 0), 0.2, gold)
+		add(staff, B(V(0.16, 1.6, 0.6), V(s * 0.5, 6.4, 0), red, FABRIC))
+	end
+	table.insert(rig, J("staff", "armR", V(0.45, -4.3, -0.25), staff))
+
+	for _, v in { { "legFL", -1, -1.9 }, { "legFR", 1, -1.9 }, { "legBL", -1, 3.9 }, { "legBR", 1, 3.9 } } do
+		table.insert(rig, J(v[1], "body", V(v[2] * 2, -1.2, v[3]), {
+			E(V(1.9, 2.2, 2.3), V(v[2] * 0.15, 0.1, 0), pale, SLATE),
+			B(V(1.35, 2.2, 1.55), V(v[2] * 0.15, -1.3, 0), stone, SLATE),
+			B(V(1.55, 0.45, 1.75), V(v[2] * 0.15, -2.4, 0), gold, METAL),
+			B(V(0.95, 1.8, 1.05), V(v[2] * 0.15, -3.4, 0.1), dark, SLATE),
+			B(V(1.45, 0.3, 1.65), V(v[2] * 0.15, -4.05, -0.05), gold, METAL),
+			B(V(1.6, 0.75, 1.95), V(v[2] * 0.15, -4.42, -0.2), stone, SLATE),
 		}))
 	end
 	return rig
@@ -495,15 +679,22 @@ function Monsters.pose(kind: string, m, state: string, pose: string?, progress: 
 		local step = sin(stride * 0.45) * 0.55 * walk
 		angles.legFL, angles.legBR = A(step, 0, 0), A(step, 0, 0)
 		angles.legFR, angles.legBL = A(-step, 0, 0), A(-step, 0, 0)
-		angles.tail = A(sin(t * 2) * 0.15, sin(t * 3) * 0.2, 0)
-		local lift = abs(sin(stride * 0.45)) * 0.4 * walk
-		local pitch, headPitch, headYaw, raise = 0, sin(t * 1.3) * 0.05, sin(t * 0.7) * 0.15 * (1 - charge), 0
+		angles.tail = A(sin(t * 2) * 0.12, sin(t * 3) * 0.22, 0)
+		local lift = abs(sin(stride * 0.45)) * 0.35 * walk
+		local pitch, raise, lean, twist = 0, 0, 0, sin(t * 0.6) * 0.06
+		local headPitch, headYaw = sin(t * 1.3) * 0.05, sin(t * 0.7) * 0.15 * (1 - charge)
+		-- how high the right arm is, and how far the staff tips from upright (forward is negative)
+		local arm, tip, off = 0.35 + sin(t * 2) * 0.05 + sin(stride * 0.45) * 0.2 * walk, 0.06, 0.1 - sin(stride * 0.45) * 0.3 * walk
+		local e = charge + strike
 		if pose == "sweep" then
-			headYaw = -1.1 * charge + 1.3 * strike
-			headPitch = -0.35 * charge - 0.3 * strike
+			twist = -1.1 * charge + 1.3 * strike
+			arm, tip, off = 0.35 + 0.95 * e, 0.06 - 1.5 * e, 0.1 + 0.5 * e
+			headPitch = -0.2 * e
 		elseif pose == "charge" then
-			pitch = -0.08 * charge
-			headPitch = -0.75 * charge - 0.7 * strike
+			pitch = -0.07 * charge
+			lean = -0.3 * e
+			arm, tip, off = 0.35 + 0.7 * e, 0.06 - 1.55 * e, 0.1 - 0.6 * e
+			headPitch = -0.6 * charge - 0.55 * strike
 			if state == "windup" then
 				angles.legFL = A(-0.6 * abs(sin(t * 9)) * charge, 0, 0)
 			elseif strike > 0 then
@@ -511,19 +702,32 @@ function Monsters.pose(kind: string, m, state: string, pose: string?, progress: 
 				angles.legFL, angles.legFR = A(gallop, 0, 0), A(gallop, 0, 0)
 				angles.legBL, angles.legBR = A(-gallop, 0, 0), A(-gallop, 0, 0)
 			end
-		elseif pose == "cast" or pose == "ring" then
+		elseif pose == "cast" then
+			-- Staff raised high, then driven down to wake the roots.
+			arm, tip, off = 0.35 + 2.3 * charge + 0.4 * strike, 0.06 - 0.35 * strike, 0.1 + 2.2 * charge
+			headPitch = 0.3 * charge - 0.3 * strike
+			lean = 0.15 * charge - 0.25 * strike
+		elseif pose == "ring" then
 			-- Rears up, then comes down hard.
-			pitch = 0.45 * charge - 0.12 * strike
+			pitch = 0.42 * charge - 0.1 * strike
+			arm, tip, off = 0.35 + 2 * charge - 0.1 * strike, 0.06 - 0.4 * strike, 0.1 + 1.6 * charge
 			headPitch = 0.3 * charge - 0.5 * strike
-			raise = 1.6 * charge - 0.6 * strike
+			raise = 1.4 * charge - 0.5 * strike
 			if state == "windup" then
 				angles.legFL, angles.legFR = A(0.7 * charge, 0, 0), A(1.0 * charge, 0, 0)
-				angles.legBL, angles.legBR = A(-0.45 * charge, 0, 0), A(-0.45 * charge, 0, 0)
+				angles.legBL, angles.legBR = A(-0.4 * charge, 0, 0), A(-0.4 * charge, 0, 0)
 			end
 		end
-		offset = CF(0, lift + raise - (if reeling then 1.6 else 0), 0)
+		offset = CF(0, lift + raise - (if reeling then 1.4 else 0), 0)
 		angles.body = A(pitch + shake * 0.5, 0, if reeling then sin(t * 7) * 0.08 else 0)
-		angles.head = A(headPitch - (if reeling then 0.6 else 0), headYaw, 0)
+		angles.torso = A(lean + sin(t * 2) * 0.02 - (if reeling then 0.45 else 0), twist, 0)
+		angles.head = A(headPitch - (if reeling then 0.4 else 0), headYaw, 0)
+		angles.armR = A(arm, 0, 0.12)
+		angles.armL = A(off, 0, -0.14)
+		-- the staff's own turn undoes the arm's, so `tip` is what you see
+		angles.staff = A(tip - arm - lean - pitch, 0, -0.12)
+		-- the circle stays on the ground and turns slowly
+		angles.rune = CF(0, -offset.Position.Y, 0) * A(0, t * 0.35, 0)
 	end
 
 	if state == "dead" then

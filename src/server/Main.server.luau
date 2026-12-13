@@ -9,7 +9,7 @@ local Services = script.Parent.Services
 local Contracts = script.Parent.Contracts
 
 -- Order matters: world and data first, Missions after the systems it wires together.
-for _, name in { "WorldService", "PlayerData", "Presence", "Actors", "Combat", "Spirits", "Parties", "Homes", "Journeys", "Wilds", "Shops", "Forge" } do
+for _, name in { "WorldService", "PlayerData", "Presence", "Actors", "Combat", "Spirits", "Parties", "Homes", "Journeys", "Wilds", "Shops", "Forge", "Fishing" } do
 	require(Services[name]).start()
 end
 require(Services.Missions).start({

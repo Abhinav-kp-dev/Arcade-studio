@@ -41,12 +41,12 @@ end
 -- Lands behind a ward wall. box = { minX, maxX, minZ, maxZ }. A land opens once the contract
 -- `done` is finished, or at rank `rank`. Anywhere not listed is always open.
 Ranks.Lands = {
-	{ id = "highlands", name = "Marker Highlands", box = { -760, 760, -740, -300 }, done = "rain", why = "Finish A Light in the Rain" },
-	{ id = "heights", name = "Bellkeeper's Heights", box = { -760, 760, -1100, -740 }, done = "marker", why = "Finish The Missing Marker" },
-	{ id = "gorge", name = "Old Bridge Gorge", box = { 300, 760, -300, 300 }, rank = "D", why = "Reach rank D" },
-	{ id = "marsh", name = "Lantern Marsh", box = { -760, 760, 300, 720 }, done = "warden", why = "Finish Warden of the Old Bridge" },
-	{ id = "waters", name = "Drowned Archive", box = { -760, 760, 720, 1100 }, done = "warden", why = "Finish Warden of the Old Bridge" },
-	{ id = "grove", name = "Rootvault Grove", box = { -760, -628, -256, -128 }, rank = "C", why = "Reach rank C" },
+	{ id = "highlands", name = "Marker Highlands", box = { -880, 880, -740, -300 }, done = "rain", why = "Finish A Light in the Rain" },
+	{ id = "heights", name = "Bellkeeper's Heights", box = { -880, 880, -1100, -740 }, done = "marker", why = "Finish The Missing Marker" },
+	{ id = "gorge", name = "Old Bridge Gorge", box = { 300, 880, -300, 300 }, rank = "D", why = "Reach rank D" },
+	{ id = "marsh", name = "Lantern Marsh", box = { -880, 880, 300, 720 }, done = "warden", why = "Finish Warden of the Old Bridge" },
+	{ id = "waters", name = "Drowned Archive", box = { -880, 880, 720, 1100 }, done = "warden", why = "Finish Warden of the Old Bridge" },
+	{ id = "grove", name = "Rootvault Grove", box = { -880, -628, -256, -128 }, rank = "C", why = "Reach rank C" },
 }
 
 -- `profile` needs .rank and .completed; an unknown profile has nothing open.

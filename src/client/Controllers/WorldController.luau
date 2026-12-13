@@ -279,9 +279,9 @@ end
 -- Each dungeon has its own light and air, seen only while you are inside it.
 local function ambience()
 	local looks = {
-		crypt = { clock = 19.2, ambient = Color3.fromRGB(96, 78, 130), air = Color3.fromRGB(150, 118, 210), density = 0.38 },
+		crypt = { clock = 15.4, ambient = Color3.fromRGB(128, 116, 112), air = Color3.fromRGB(198, 214, 236), density = 0.26 },
 		archive = { clock = 20.4, ambient = Color3.fromRGB(72, 110, 122), air = Color3.fromRGB(78, 170, 178), density = 0.36 },
-		rootvault = { clock = 17.6, ambient = Color3.fromRGB(96, 120, 100), air = Color3.fromRGB(120, 168, 130), density = 0.36 },
+		rootvault = { clock = 16.8, ambient = Color3.fromRGB(116, 104, 132), air = Color3.fromRGB(190, 176, 224), density = 0.3 },
 	}
 	-- The clock and haze are redrawn every frame by EffectsController, which reads them from
 	-- these attributes while you are inside.

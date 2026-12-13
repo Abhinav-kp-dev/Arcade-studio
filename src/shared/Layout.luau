@@ -35,8 +35,13 @@ local Layout = {
 	TownMin = at(-200, 0, -160),
 	TownMax = at(200, 0, 160),
 
-	ValleyMin = at(-760, 0, -1100),
-	ValleyMax = at(760, 0, 1100),
+	ValleyMin = at(-880, 0, -1100),
+	ValleyMax = at(880, 0, 1100),
+	-- Lantern Gardens: the park and pond south of the village, as safe as the village itself.
+	GardensMin = at(4, 0, 164),
+	GardensMax = at(196, 0, 298),
+	-- How high the pond's water stands.
+	PondSurface = H,
 	-- The ravine cutting the Far Shore off from the rest of the valley.
 	Ravine = { 520, 580 },
 	-- The raised northern terrace and the ramp up to it.
@@ -145,12 +150,46 @@ Layout.LostSpirits = {
 	at(-420, 0, 96), at(-410, 0, -106), at(-366, 0, 128), at(-290, 0, -120),
 }
 
+-- The village and its gardens, as { lowest corner, highest corner }.
+Layout.SafeBoxes = {
+	{ Layout.TownMin, Layout.TownMax },
+	{ Layout.GardensMin, Layout.GardensMax },
+}
+
+local function within(box, x: number, z: number, m: number): boolean
+	return x > box[1].X - m and x < box[2].X + m and z > box[1].Z - m and z < box[2].Z + m
+end
+
 -- Wickrest is a safe place: no enemy may step inside it or strike anyone in it. `margin`
--- widens the town box.
+-- widens its boxes.
 function Layout.inTown(position: Vector3, margin: number?): boolean
-	local m = margin or 0
-	local lo, hi = Layout.TownMin, Layout.TownMax
-	return position.X > lo.X - m and position.X < hi.X + m and position.Z > lo.Z - m and position.Z < hi.Z + m
+	for _, box in Layout.SafeBoxes do
+		if within(box, position.X, position.Z, margin or 0) then
+			return true
+		end
+	end
+	return false
+end
+
+-- The nearest point outside the village to a position inside it. The boxes touch, so an edge of
+-- one that only leads into the other is no way out.
+function Layout.keepOut(position: Vector3, margin: number): Vector3
+	local best, bestDistance = position, math.huge
+	for _, box in Layout.SafeBoxes do
+		local lo, hi = box[1], box[2]
+		for _, edge in {
+			Vector3.new(lo.X - margin, position.Y, position.Z),
+			Vector3.new(hi.X + margin, position.Y, position.Z),
+			Vector3.new(position.X, position.Y, lo.Z - margin),
+			Vector3.new(position.X, position.Y, hi.Z + margin),
+		} do
+			local distance = (edge - position).Magnitude
+			if distance < bestDistance and not Layout.inTown(edge, margin - 0.05) then
+				best, bestDistance = edge, distance
+			end
+		end
+	end
+	return best
 end
 
 -- Lantern Night is fought at the end of one of the four roads, outside the fence.
@@ -168,7 +207,7 @@ Layout.Camps = {
 	{ -84, -250, 0, { "husk" } }, { 96, -310, 0, { "husk", "husk" } }, { -130, -520, 12, { "blot" } },
 	{ 130, -480, 12, { "husk", "blot" } }, { 70, -640, 12, { "blot", "blot" } },
 	{ 250, 80, 0, { "husk" } }, { 310, -130, 0, { "husk", "husk" } }, { 430, 150, 0, { "blot", "husk" } }, { 390, -230, 0, { "blot" } },
-	{ 90, 260, 0, { "blot" } }, { -130, 300, 0, { "husk" } }, { 150, 470, 0, { "blot", "husk" } }, { -170, 580, 0, { "blot", "blot" } },
+	{ 250, 236, 0, { "blot" } }, { -130, 300, 0, { "husk" } }, { 150, 470, 0, { "blot", "husk" } }, { -170, 580, 0, { "blot", "blot" } },
 	-- the new lands
 	{ -130, -880, 26, { "stoneling", "bellbat" } }, { 130, -900, 26, { "bellbat", "bellbat" } }, { 90, -780, 16, { "stoneling" } },
 	{ -180, 800, 0, { "wisp", "jarcrab" } }, { 150, 860, 0, { "jarcrab" } }, { -140, 990, 0, { "wisp", "wisp" } },
@@ -181,7 +220,7 @@ Layout.Gather = {
 	{ -600, -130, 0, "letter" }, { -690, 60, 0, "herb" }, { -240, -200, 0, "herb" },
 	{ -60, -200, 0, "herb" }, { 150, -250, 0, "letter" }, { -180, -470, 12, "herb" }, { 190, -560, 12, "letter" }, { -90, -660, 12, "herb" },
 	{ 236, -60, 0, "letter" }, { 300, 180, 0, "herb" }, { 440, -120, 0, "herb" }, { 490, 260, 0, "letter" },
-	{ 40, 210, 0, "herb" }, { -200, 240, 0, "herb" }, { 180, 360, 0, "letter" }, { -120, 440, 0, "herb" }, { 60, 540, 0, "herb" },
+	{ -100, 212, 0, "herb" }, { -200, 240, 0, "herb" }, { 180, 360, 0, "letter" }, { -120, 440, 0, "herb" }, { 60, 540, 0, "herb" },
 	{ -220, 600, 0, "letter" }, { 660, -110, 0, "letter" }, { 700, -30, 0, "herb" },
 	-- ashwood: just outside the west fence, then deeper into Rainwood
 	{ -214, 64, 0, "wood" }, { -236, -96, 0, "wood" }, { -292, -46, 0, "wood" }, { -372, -72, 0, "wood" }, { -452, 36, 0, "wood" }, { -536, 94, 0, "wood" },
@@ -195,7 +234,7 @@ Layout.Gather = {
 	{ -170, -850, 26, "crystal" }, { 170, -960, 26, "crystal" }, { -60, -840, 26, "iron" }, { 200, -860, 26, "herb" },
 	{ -240, 830, 0, "shell" }, { 230, 940, 0, "shell" }, { -90, 1030, 0, "shell" }, { 120, 790, 0, "herb" }, { -300, 960, 0, "letter" },
 	-- tide shell: Lantern Marsh
-	{ 54, 224, 0, "shell" }, { -186, 250, 0, "shell" }, { -104, 448, 0, "shell" }, { 76, 548, 0, "shell" }, { 168, 374, 0, "shell" },
+	{ -84, 264, 0, "shell" }, { -186, 250, 0, "shell" }, { -104, 448, 0, "shell" }, { 76, 548, 0, "shell" }, { 168, 374, 0, "shell" },
 }
 
 -- How high the ground stands above H at a point of the valley.
@@ -211,7 +250,7 @@ end
 -- The name of the part of the valley a position is in.
 function Layout.regionAt(position: Vector3): string
 	local x, z = position.X, position.Z
-	if math.abs(x) > 900 or z >= 2000 then
+	if math.abs(x) > 1000 or z >= 2000 then
 		return "" -- inside a set piece
 	elseif z < -740 then
 		return "Bellkeeper's Heights"
@@ -223,6 +262,8 @@ function Layout.regionAt(position: Vector3): string
 		return "Far Shore"
 	elseif math.abs(x) <= Layout.TownMax.X + 10 and math.abs(z) <= Layout.TownMax.Z + 10 then
 		return "Wickrest"
+	elseif x > Layout.GardensMin.X - 6 and x < Layout.GardensMax.X + 6 and z > Layout.TownMax.Z and z < Layout.GardensMax.Z + 4 then
+		return "Lantern Gardens"
 	elseif x < -200 and math.abs(z) < 270 then
 		return "Rainwood"
 	elseif x > 200 and math.abs(z) < 300 then

@@ -9,6 +9,7 @@ meshes are uploaded from `tools/trees`). See `docs/TESTING.md` for what has been
 |---|---|
 | Creature and character models, animation | `src/client/Visuals/Rigs.luau`, `src/client/Controllers/ActorController.luau` |
 | Dungeon monsters and bosses; the five pets | `src/client/Visuals/Monsters.luau`, `src/client/Visuals/Pets.luau` |
+| Lantern Gardens: the park, fishing and wish lanterns ([docs/GARDENS.md](docs/GARDENS.md)) | `src/server/World/Gardens.luau`, `src/shared/Config/Fishing.luau` |
 | Ranks, what each needs, and which lands stay warded ([docs/DUNGEONS.md](docs/DUNGEONS.md)) | `src/shared/Config/Ranks.luau` |
 | Dungeon rewards and words; monster health, damage and attacks | `src/shared/Config/Contracts.luau`, `src/shared/Config/Balance.luau` |
 | Dungeon rooms; their doors out in the world | `src/server/World/Dungeons.luau`, `src/server/World/Landmarks.luau` |
@@ -23,6 +24,7 @@ meshes are uploaded from `tools/trees`). See `docs/TESTING.md` for what has been
 | Pet houses | `src/server/World/PetHouse.luau` |
 | Creature ground and obstacle steering | `src/server/Services/Footing.luau` |
 | Forest tree generator (upload its files, then set the mesh ids in `Config/Models.luau`) | `tools/make_trees.py` |
+| Pet sculpting in Blender (upload its files, then run `tools/write_pet_models.py`, which writes `Config/PetModels.luau`) | `tools/make_pets.py` |
 | Shop buildings | `src/server/World/Market.luau` |
 | Shop prices | `src/shared/Config/Shop.luau`, `src/server/Services/Shops.luau` |
 | The fifteen swords, their powers and recipes ([docs/SWORDS.md](docs/SWORDS.md)) | `src/shared/Config/Swords.luau` |

@@ -28,6 +28,10 @@ local function clearSpot(x: number, z: number): boolean
 	if math.abs(x) < Layout.TownMax.X + 14 and math.abs(z) < Layout.TownMax.Z + 14 then
 		return false
 	end
+	-- the gardens are laid out by their own builder
+	if x > Layout.GardensMin.X - 12 and x < Layout.GardensMax.X + 12 and z > Layout.GardensMin.Z - 12 and z < Layout.GardensMax.Z + 12 then
+		return false
+	end
 	-- the four roads
 	if (math.abs(z) < 14 and x > -640 and x < 520) or (math.abs(z + 64) < 12 and x > 0 and x < 520)
 		or (math.abs(x) < 14 and z < 0) or (math.abs(x + 44) < 12 and z > 0 and z < 580) then
@@ -185,7 +189,7 @@ local function terrain(rng: Random)
 	ridge(lo.X, hi.Z, lo.X, lo.Z, -Vector3.xAxis)
 
 	-- Leaf-littered floor under the deep woods, with bare earth showing through
-	Ground.surface(-744, -212, H, -268, 268, MAT.LeafyGrass)
+	Ground.surface(-864, -212, H, -268, 268, MAT.LeafyGrass)
 	Ground.surface(212, 508, H, -296, 296, MAT.LeafyGrass)
 	for _ = 1, 90 do
 		local x, z = rng:NextInteger(-180, -56) * 4, rng:NextInteger(-64, 60) * 4
@@ -239,7 +243,7 @@ local function terrain(rng: Random)
 	end
 
 	-- The drowned lands in the far south: shallow water all over, deepest round the archive
-	Ground.surface(-720, 500, H, 724, 1096, MAT.Mud)
+	Ground.surface(-860, 500, H, 724, 1096, MAT.Mud)
 	shallow(-196, 148, 740, 1064)
 	for _ = 1, 90 do
 		local x, z = rng:NextInteger(-150, 108) * 4, rng:NextInteger(182, 262) * 4
@@ -541,6 +545,11 @@ local function corners(root: Instance, rng: Random)
 		ferns(folder, rng, box[1], box[2], box[3], box[4], math.floor(area / 1500))
 	end
 	forest(folder, rng, 604, 740, -1060, 1060, 130, 19, 0.7, 1)
+	-- the newer woods along the valley's widened west and east sides
+	for _, box in { { -868, -748, -1060, 1060 }, { 752, 868, -1060, 1060 } } do
+		forest(folder, rng, box[1], box[2], box[3], box[4], 80, 22, 0.75, 1.05)
+		ferns(folder, rng, box[1], box[2], box[3], box[4], 90)
+	end
 end
 
 ---------------------------------------------------------------- landmarks

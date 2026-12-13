@@ -53,7 +53,7 @@ return {
 			Attacks = { hit = { shape = "circle", a = 8, windup = 0.85, recover = 1.3, pose = "ring" } } },
 		rootling = { Name = "Rootling", Health = 140, Speed = 9, Aggro = 90, Range = 30, Keep = 16, Damage = 22, StaggerMax = 55, StaggerTime = 1.2,
 			Attacks = { hit = { shape = "spots", a = 4.5, count = 3, windup = 0.95, recover = 1.6, pose = "cast" } } },
-		stag = { Name = "The Elderwood Stag", Health = 3000, Speed = 11, Aggro = 130, Range = 20, Damage = 28, StaggerMax = 170, StaggerTime = 3.5,
+		stag = { Name = "Ruin Stagguard", Health = 3000, Speed = 11, Aggro = 130, Range = 20, Damage = 28, StaggerMax = 170, StaggerTime = 3.5,
 			Boss = true, Resets = true, Size = 5,
 			Phases = { { "antlers", "charge", "roots", "stomp" }, { "charge", "roots", "antlers", "stomp", "roots", "charge" } },
 			Attacks = {

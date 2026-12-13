@@ -334,22 +334,9 @@ local function move(actor, goal: Vector3, speed: number, dt: number, face: Vecto
 	if b then
 		nextPos = Vector3.new(math.clamp(nextPos.X, b[1], b[2]), nextPos.Y, math.clamp(nextPos.Z, b[3], b[4]))
 	end
-	-- Never into the village: push back out across the nearest edge.
+	-- Never into the village or its gardens: push back out across the nearest open edge.
 	if actor.wild and Layout.inTown(nextPos, 8) then
-		local lo, hi = Layout.TownMin, Layout.TownMax
-		local x, z = nextPos.X, nextPos.Z
-		local west, east, north, south = x - (lo.X - 8), (hi.X + 8) - x, z - (lo.Z - 8), (hi.Z + 8) - z
-		local nearest = math.min(west, east, north, south)
-		if nearest == west then
-			x = lo.X - 8
-		elseif nearest == east then
-			x = hi.X + 8
-		elseif nearest == north then
-			z = lo.Z - 8
-		else
-			z = hi.Z + 8
-		end
-		nextPos = Vector3.new(x, nextPos.Y, z)
+		nextPos = Layout.keepOut(nextPos, 8)
 	end
 	-- Walk on the slope underfoot, without stepping up walls or off drops.
 	local ground = Footing.ground(nextPos, 3, 4)

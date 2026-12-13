@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local PetModels = require(ReplicatedStorage:WaitForChild("Shared").Config.PetModels)
 local Pets = require(script.Parent.Pets)
 local Monsters = require(script.Parent.Monsters)
 
@@ -386,13 +387,63 @@ local function fromTemplate(kind: string, key: string, parent: Instance)
 	return rig
 end
 
+local function glimmer(part: BasePart)
+	local light = Instance.new("PointLight")
+	light.Color = part.Color
+	light.Range = 9
+	light.Brightness = 0.6
+	light.Parent = part
+	local sparkle = Instance.new("ParticleEmitter")
+	sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	sparkle.Color = ColorSequence.new(part.Color)
+	sparkle.Size = NumberSequence.new(0.3, 0)
+	sparkle.Lifetime = NumberRange.new(0.5, 1)
+	sparkle.Rate = 4
+	sparkle.Speed = NumberRange.new(0.3, 1)
+	sparkle.LightEmission = 1
+	sparkle.Parent = part
+end
+
+-- A companion's sculpted meshes, hung on the joints listed for its species.
+local function fromPet(species: string, parent: Instance)
+	local info = PetModels[species]
+	local kit = info and ReplicatedStorage:FindFirstChild("ArtKit")
+	local template = kit and kit:FindFirstChild("pet_" .. species)
+	if not template then
+		return nil
+	end
+	local rig = newRig(species)
+	rig.mesh = true
+	rig.scale = info.scale
+	for _, joint in info.joints do
+		local entry = { name = joint.name, parent = joint.parent, pivot = joint.pivot, built = {} }
+		for _, mesh in joint.meshes do
+			local source = template:FindFirstChild(mesh.key)
+			if source then
+				local part = source:Clone() :: BasePart
+				part.Parent = rig.model
+				if mesh.light then
+					glimmer(part)
+				end
+				table.insert(entry.built, { part = part, offset = CFrame.new(mesh.offset) })
+				table.insert(rig.parts, part)
+				rig.colors[part] = part.Color
+				rig.alphas[part] = part.Transparency
+			end
+		end
+		table.insert(rig.joints, entry)
+	end
+	rig.model.Parent = parent
+	return rig
+end
+
 -- Creates the parts and returns a rig that can be posed every frame.
 function Rigs.build(kind: string, style: string?, parent: Instance)
 	local named = kind == "npc" or kind == "spirit"
 	local key = if named then style or "mira" else kind
 	-- Training dummies with a look of their own are built from parts, not the mesh.
 	local dummyLook = kind == "dummy" and style ~= nil and specs[style :: string] ~= nil
-	local meshRig = if dummyLook then nil else fromTemplate(kind, key, parent)
+	local meshRig = if kind == "spirit" then fromPet(style or "fox", parent) elseif dummyLook then nil else fromTemplate(kind, key, parent)
 	if meshRig then
 		return meshRig
 	end

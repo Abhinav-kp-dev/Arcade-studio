@@ -5,6 +5,7 @@ local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared").Config.Models)
+local Pets = require(ReplicatedStorage.Shared.Config.PetModels)
 
 local Models = {}
 local folder: Folder
@@ -17,7 +18,7 @@ local function buildPart(info): MeshPart?
 		warn(`[Models] mesh {info.mesh} failed: {part}`)
 		return nil
 	end
-	part.TextureID = info.texture
+	part.TextureID = info.texture or ""
 	-- Untextured meshes (bark and leaf clumps) take a colour and a material instead.
 	if info.color then
 		part.Color = info.color
@@ -38,6 +39,42 @@ local function buildPart(info): MeshPart?
 		end
 	end
 	return part
+end
+
+-- The pets' meshes, one template per species, kept apart by key for the client to joint up.
+-- All are fetched at once, so the pets do not hold back the world.
+local function loadPets(into: Folder, done: () -> ())
+	for species, spec in Pets do
+		local model = Instance.new("Model")
+		model.Name = "pet_" .. species
+		local wanted = {}
+		for _, joint in spec.joints do
+			for _, info in joint.meshes do
+				table.insert(wanted, info)
+			end
+		end
+		local left, complete = #wanted, true
+		for _, info in wanted do
+			task.spawn(function()
+				local part = buildPart(info)
+				if part then
+					part.Name = info.key
+					-- Plastic is matte; SmoothPlastic puts a shine on their fur.
+					part.Material = if info.glow then Enum.Material.Neon else Enum.Material.Plastic
+					part.Parent = model
+				else
+					complete = false
+				end
+				left -= 1
+				if left == 0 then
+					if complete then
+						model.Parent = into
+					end
+					done()
+				end
+			end)
+		end
+	end
 end
 
 function Models.load()
@@ -77,6 +114,12 @@ function Models.load()
 			pending -= 1
 		end)
 	end
+	for _ in Pets do
+		pending += 1
+	end
+	loadPets(folder, function()
+		pending -= 1
+	end)
 	local started = os.clock()
 	while pending > 0 and os.clock() - started < 20 do
 		task.wait()

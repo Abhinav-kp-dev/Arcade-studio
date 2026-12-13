@@ -8,4 +8,6 @@ sourcemap.json
 
 # Generated tree models (rebuild with tools/make_trees.py)
 tools/trees/
+# Generated pet models (rebuild with tools/make_pets.py)
+tools/pets/
 __pycache__/

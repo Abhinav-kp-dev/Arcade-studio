@@ -120,7 +120,7 @@ local function add(root: Instance)
 
 	local name = root:GetAttribute("DisplayName")
 	if kind == "spirit" then
-		data.billboard = billboard(root, 2.2, name or "", Color3.fromRGB(190, 232, 255), false)
+		data.billboard = billboard(root, 2.6, name or "", Color3.fromRGB(190, 232, 255), false)
 		data.billboard.Size = UDim2.fromScale(3.4, 0.7)
 		data.billboard.MaxDistance = 45
 	elseif kind == "npc" then
@@ -228,7 +228,7 @@ local function poseFor(data, state: string, pose: string?, t: number, progress: 
 		local wobble = math.max(0, 1 - since2 * 1.6)
 		angles.body = A(sin(since2 * 22) * wobble * 0.28, 0, sin(since2 * 17) * wobble * 0.16)
 	elseif kind == "spirit" then
-		return Pets.pose(data.style, { t = t, seed = data.seed, walk = walk, stride = stride, turn = data.turn })
+		return Pets.pose(data.style, { t = t, seed = data.seed, walk = walk, stride = stride, turn = data.turn, idle = data.idle, look = data.greet, scale = data.rig.scale, sculpted = data.rig.mesh })
 	elseif kind == "bellbat" or kind == "wisp" or kind == "jarcrab" or kind == "sporeling" or kind == "rootling" or kind == "stag" then
 		return Monsters.pose(kind, { t = t, seed = data.seed, walk = walk, stride = stride }, state, pose, progress, since)
 	elseif kind == "npc" then
@@ -317,6 +317,11 @@ local function poseFor(data, state: string, pose: string?, t: number, progress: 
 			local e = clamp(since / 0.6, 0, 1)
 			offset = CFrame.new(0, -e * 1.2, e * 2) * A(e * 1.4, 0, 0)
 		end
+		if kind == "bellkeeper" then
+			-- The cape streams when it walks and billows as the hammer comes down.
+			local swing = if state == "recover" then clamp(1 - (since - 0.35) * 1.6, 0, 1) else 0
+			angles.cape = A(-0.12 * walk - 0.35 * walk * math.abs(sin(stride * 0.55)) - 0.5 * swing + sin(t * 1.7) * 0.03, 0, 0)
+		end
 		if kind == "archivist" then
 			-- The tail sways, and whips round with a sweep.
 			local whip = if pose == "sweep" and state == "windup" then -clamp(progress * 1.4, 0, 1) elseif pose == "sweep" and state == "recover" then clamp(1 - (since - 0.3) * 1.8, 0, 1) * 1.3 else 0
@@ -367,11 +372,24 @@ function ActorController.start()
 			local speed = math.min(moved.Magnitude / math.max(dt, 1 / 240), 40)
 			data.speed += (speed - data.speed) * clamp(dt * 8, 0, 1)
 			data.walk = clamp((data.speed - 0.4) / 5, 0, 1)
-			data.stride += math.min(moved.Magnitude, 2) * (if data.kind == "spirit" then 1.7 else 0.95)
+			data.stride += math.min(moved.Magnitude, 2) * (if data.kind == "spirit" then 1.35 else 0.95)
+			data.idle = if data.walk < 0.1 then (data.idle or 0) + dt else 0
 			local previous = data.lastLook or look
 			data.turn += (math.asin(clamp(previous:Cross(look).Y, -1, 1)) / math.max(dt, 1 / 240) - data.turn) * clamp(dt * 6, 0, 1)
 			data.lastLook = look
 
+			-- A companion standing still turns its head to its owner.
+			if data.kind == "spirit" then
+				local owner = game:GetService("Players"):GetPlayerByUserId(root:GetAttribute("Owner") or 0)
+				local you = owner and owner.Character and owner.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				local wish = 0
+				if you and (you.Position - root.Position).Magnitude < 18 then
+					local rel = data.smooth:PointToObjectSpace(you.Position)
+					wish = math.atan2(-rel.X, -rel.Z)
+					wish = if math.abs(wish) < 1.9 then clamp(wish, -0.9, 0.9) else 0
+				end
+				data.greet += (wish - data.greet) * clamp(dt * 3, 0, 1)
+			end
 			local offset, angles = poseFor(data, state, root:GetAttribute("Pose"), t, progress, since)
 			-- Villagers turn to whoever walks up to them.
 			if data.kind == "npc" then
@@ -391,7 +409,7 @@ function ActorController.start()
 				local name = joint.name
 				local goal = angles[name] or CFrame.identity
 				local at = data.joints[name]
-				data.joints[name] = if at and not string.find(name, "scrap") then at:Lerp(goal, ease) else goal
+				data.joints[name] = if at and name ~= "lids" and not string.find(name, "scrap") then at:Lerp(goal, ease) else goal
 				angles[name] = data.joints[name]
 			end
 			Rigs.pose(data.rig, data.smooth * offset, angles)

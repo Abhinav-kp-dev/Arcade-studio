@@ -606,7 +606,7 @@ function Missions.start(contractScripts)
 					end
 				end
 				local lo, hi = Layout.FarShoreMin, Layout.FarShoreMax
-				if position.X > lo.X and position.X < hi.X + 80 and math.abs(position.Z) < 760 then
+				if position.X > lo.X and position.X < hi.X + 200 and math.abs(position.Z) < 760 then
 					local entry = PlayerData.get(player)
 					if not (entry and entry.data.routes.oldBridge) then
 						task.spawn(World.travel, player, Layout.at(Layout.Ravine[1] - 30, 0, -64), Layout.Spawn)

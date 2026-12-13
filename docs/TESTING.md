@@ -117,11 +117,42 @@ teleports to step out of marks, so it dodges faster than a person can.
 | All six trophies fit on the mantel (edit mode; the sign, charm and pendant were reshaped after) | Pass |
 | World size with the two new lands | about 53,300 parts |
 
+## Results for the sculpted pets (one player)
+
+| Check | Result |
+|---|---|
+| Five uploaded models load; each pet assembles with its joints and faces forward | Pass |
+| Each follows and stands on the ground; no script errors | Pass |
+| Resting in the pet house (fox, deer and otter looked at by eye) | Pass |
+| Pets add nothing to server start-up (3.6 to 3.8 s with or without them) | Pass |
+
+## Results for the remodelled dungeons and Lantern Gardens (one player)
+
+| Check | Result |
+|---|---|
+| Crypt, Archive and Rootvault played by the test driver from door to chest; rank E to D, D to C and C to B | Pass |
+| Health was raised to 100,000 for these runs, so they do not test difficulty | (note) |
+| Walking up to each dungeon door from in front of it | Pass |
+| Gate, bridge and jetty walked; swimming out of the pond; sitting on a bench and a swing | Pass |
+| All seven fishing spots; reeling early; walking away; ignoring a bite; the catch board | Pass |
+| A wish lantern drifts; a second one straight away is refused | Pass |
+| A new recruit is moved back off the widened west and east edges | Pass |
+| Camp husks still walk at a player; no script errors | Pass |
+| Parts in one dungeon: about 2,500 to 2,900 (was 600 to 850); lights 22 (was 17 to 19) | (measured) |
+| Parts in the world: about 60,200 (was 53,300) | (measured) |
+
 ## Not tested
+- [ ] Two players fishing: one spot each, and the "someone is fishing" message
+- [ ] The two new bosses' attacks watched live by a person (checked as posed stills and one fight)
+- [ ] The gardens and new dungeons on a phone, and their frame rate
+- [ ] Lantern Night on the south road beside the gardens
+- [ ] A fish record surviving a rejoin
 - [ ] The dungeons fought by a person, and the hall waves at normal health
 - [ ] Walking from the village to the three dungeon doors by hand
 - [ ] A party with mixed ranks entering a dungeon
-- [ ] The reshaped sign, charm and pendant on the mantel, and a resting deer in the pet house, by eye
+- [ ] The reshaped sign, charm and pendant on the mantel, by eye
+- [ ] The pets' motions watched live by a person (they were checked as posed stills)
+- [ ] The rabbit and owl resting in the pet house, by eye
 - [ ] A wipe in a dungeon (back to the last door, boss recovers), dungeon replays and their pay
 - [ ] The new roaming camps and gathering spots in the Heights and the Waters
 - [ ] Lantern Night with the ward walls up, and starting while someone is in a dungeon

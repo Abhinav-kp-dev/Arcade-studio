@@ -9,7 +9,7 @@ local Controllers = script.Parent:WaitForChild("Controllers")
 for _, name in { "UIController", "EffectsController" } do
 	require(Controllers:WaitForChild(name)).start()
 end
-for _, name in { "InputController", "ActorController", "WorldController", "SpiritController" } do
+for _, name in { "InputController", "ActorController", "WorldController", "SpiritController", "GardenController" } do
 	task.spawn(require(Controllers:WaitForChild(name)).start)
 end
 

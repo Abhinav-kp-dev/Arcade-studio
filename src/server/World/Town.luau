@@ -10,6 +10,7 @@ local Plots = require(script.Parent.Plots)
 local Training = require(script.Parent.Training)
 local Guild = require(script.Parent.Guild)
 local Market = require(script.Parent.Market)
+local Gardens = require(script.Parent.Gardens)
 
 local at, H = Layout.at, Layout.H
 local C = Color3.fromRGB
@@ -70,6 +71,9 @@ local function buildTerrain(_rng: Random)
 		local side = math.sign(shop.position.X)
 		Ground.surface(math.min(7 * side, 39 * side), math.max(7 * side, 39 * side), H, shop.position.Z - 13, shop.position.Z + 13, Enum.Material.Cobblestone)
 	end
+	-- The path from the south road to the garden gate
+	Ground.surface(-40, 76, H, 142, 148, Enum.Material.Ground)
+	Ground.surface(68, 76, H, 142, 164, Enum.Material.Ground)
 	-- Pond
 	Ground.fill(48, 88, H - 10, H - 2, -140, -112, Enum.Material.Water)
 	Ground.surface(44, 92, H, -112, -108, Enum.Material.Sand)
@@ -209,7 +213,7 @@ local function buildCountryside(root: Instance, rng: Random, out)
 			end
 		end
 		local busy = (math.abs(x) < 40 and math.abs(z) < 100) or math.abs(z) < 14 or math.abs(x) < 14
-			or (x > -54 and x < -34 and z > 0) or (math.abs(x) < 44 and z > -66 and z < -30) or (x > 4 and z > -74 and z < -54) or (x > -84 and x < -28 and z < -88) or (x > 96 and x < 152 and z < -88) or (x > 40 and x < 96 and z < -104) or (x > 126 and z > 68)
+			or (x > -54 and x < -34 and z > 0) or (math.abs(x) < 44 and z > -66 and z < -30) or (x > 4 and z > -74 and z < -54) or (x > -84 and x < -28 and z < -88) or (x > 96 and x < 152 and z < -88) or (x > 40 and x < 96 and z < -104) or (x > 126 and z > 68) or (x > -44 and x < 80 and z > 138)
 		if not onPlot and not busy then
 			placed += 1
 			if placed % 9 == 0 then
@@ -225,7 +229,7 @@ local function buildCountryside(root: Instance, rng: Random, out)
 	-- Town fence, open where the four roads leave.
 	local lo, hi = Layout.TownMin, Layout.TownMax
 	for _, seg in {
-		{ lo.X, lo.Z, -12, lo.Z }, { 12, lo.Z, hi.X, lo.Z }, { lo.X, hi.Z, -52, hi.Z }, { -36, hi.Z, hi.X, hi.Z },
+		{ lo.X, lo.Z, -12, lo.Z }, { 12, lo.Z, hi.X, lo.Z }, { lo.X, hi.Z, -52, hi.Z }, { -36, hi.Z, 62, hi.Z }, { 82, hi.Z, hi.X, hi.Z },
 		{ lo.X, lo.Z, lo.X, -12 }, { lo.X, 12, lo.X, hi.Z },
 		{ hi.X, lo.Z, hi.X, -72 }, { hi.X, -56, hi.X, -12 }, { hi.X, 12, hi.X, hi.Z },
 	} do
@@ -299,6 +303,7 @@ function Town.build(parent: Instance): any
 	local out = {}
 	local rng = Random.new(1212) -- fixed seed: the same village every time
 	buildTerrain(rng)
+	out.Garden = Gardens.build(parent)
 	buildPlaza(parent, rng, out)
 	buildQuarters(parent, rng)
 	out.ShopPrompts = Market.build(parent)

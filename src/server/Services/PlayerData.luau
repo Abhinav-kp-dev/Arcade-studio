@@ -29,6 +29,7 @@ local function default()
 		completed = {}, trophies = {}, routes = {}, lanterns = {}, hearts = 0, lastMail = 0,
 		swords = { oath = true }, sword = "oath", vest = false, tonics = 0, treats = 0, bond = 0, owned = owned, den = {},
 		materials = {}, forging = "",
+		fish = {}, -- heaviest catch of each kind, by id
 	}
 end
 

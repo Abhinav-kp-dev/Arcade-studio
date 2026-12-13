@@ -6,6 +6,7 @@ local Layout = require(ReplicatedStorage:WaitForChild("Shared").Layout)
 local Kit = require(script.Parent.Kit)
 local Scenery = require(script.Parent.Scenery)
 local Ground = require(script.Parent.Ground)
+local Stonework = require(script.Parent.Stonework)
 
 local Landmarks = {}
 
@@ -13,8 +14,11 @@ local H, at = Layout.H, Layout.at
 local C = Color3.fromRGB
 local V = Vector3.new
 local STONE, DARK, WOOD = C(132, 128, 142), C(64, 48, 40), C(120, 86, 56)
-local BRONZE, GOLD = C(168, 118, 58), C(212, 168, 86)
+local GOLD = C(212, 168, 86)
 local MAT = Enum.Material
+local A = CFrame.Angles
+-- which way a door or banner looks
+local EAST, SOUTH, NORTH = A(0, -math.pi / 2, 0), A(0, math.pi, 0), CFrame.identity
 
 local function group(root: Instance, name: string): Folder
 	local folder = Instance.new("Folder")
@@ -57,14 +61,6 @@ local function banner(f: Instance, cf: CFrame, cloth: Color3, emblem: Color3)
 	end
 end
 
-local function bell(f: Instance, position: Vector3, s: number)
-	trim(f, V(0.3, 2, 0.3) * s, CFrame.new(position + V(0, 2.4, 0) * s), DARK, MAT.Metal)
-	Kit.pillar(f, position + V(0, 0.4, 0) * s, 2.2 * s, 2.4 * s, BRONZE, MAT.Metal).CanCollide = false
-	trim(f, V(2.4, 1.6, 2.4) * s, CFrame.new(position + V(0, 1.5, 0) * s), BRONZE, MAT.Metal).Shape = Enum.PartType.Ball
-	Kit.pillar(f, position + V(0, -0.85, 0) * s, 0.4 * s, 3.2 * s, GOLD, MAT.Metal).CanCollide = false
-	trim(f, V(0.7, 0.7, 0.7) * s, CFrame.new(position + V(0, -1.5, 0) * s), GOLD, MAT.Metal).Shape = Enum.PartType.Ball
-end
-
 -- A rounded blob: caps, moss and leaf clumps.
 local function round(f: Instance, size: Vector3, position: Vector3, color: Color3, mat: Enum.Material?): Part
 	local p = trim(f, size, CFrame.new(position), color, mat)
@@ -86,47 +82,122 @@ local function door(f: Instance, position: Vector3, label: string): ProximityPro
 end
 
 ---------------------------------------------------------------- Bellkeeper's Crypt
+-- A great round door cut into a cliff: rune stones, blue banners, a waterfall and an old
+-- aqueduct behind.
 local function crypt(root: Instance, rng: Random): ProximityPrompt
 	local f = group(root, "CryptEntrance")
+	local s = Stonework.new(f, Stonework.Themes.crypt, rng)
+	local look = s.theme
 	local base = Layout.Heights.height
+	local top = base + 6
+	local function on(x: number, y: number, z: number, face: CFrame?): CFrame
+		return CFrame.new(at(x, y, z)) * (face or CFrame.identity)
+	end
 	-- Stairs up to the landing, one stud a step.
 	for i = 1, 6 do
-		part(f, V(30, i, 3), CFrame.new(at(0, base + i / 2, -932 - (i - 1) * 3 - 1.5)), STONE, MAT.Cobblestone)
-		trim(f, V(30.4, 0.2, 0.6), CFrame.new(at(0, base + i + 0.05, -932 - (i - 1) * 3 - 0.3)), C(170, 164, 178), MAT.Slate)
+		part(f, V(30, i, 3), on(0, base + i / 2, -932 - (i - 1) * 3 - 1.5), look.stone, MAT.Cobblestone)
+		trim(f, V(30.4, 0.2, 0.6), on(0, base + i + 0.05, -932 - (i - 1) * 3 - 0.3), look.light, MAT.Slate)
 	end
-	local top = base + 6
-	part(f, V(48, 6, 46), CFrame.new(at(0, base + 3, -973)), STONE, MAT.Cobblestone)
-	for _, s in { -1, 1 } do
+	part(f, V(48, 6, 46), on(0, base + 3, -973), look.dark, MAT.Cobblestone)
+	-- flagstones over the landing and along the way in
+	for x = -18, 18, 7.4 do
+		for z = -953, -968, -7.4 do
+			trim(f, V(6.8, 0.14, 6.8), on(x, top + 0.05 + rng:NextNumber(0, 0.03), z), s.shade(look.stone, 0.12), MAT.Slate)
+		end
+	end
+	for z = -904, -929, -6.2 do
+		for _, x in { -4.6, 0, 4.6 } do
+			trim(f, V(4.1, 0.16, 5.6), on(x + rng:NextNumber(-0.3, 0.3), base + 0.08, z) * A(0, rng:NextNumber(-0.08, 0.08), 0), s.shade(look.light, 0.12), MAT.Slate)
+		end
+	end
+	for _, side in { -1, 1 } do
 		for i = 0, 5 do
-			local z = -934 - i * 3.6
-			part(f, V(2.4, 4 + i, 2.4), CFrame.new(at(s * 16.4, base + (4 + i) / 2, z)), STONE, MAT.Slate)
+			part(f, V(2.4, 4 + i, 2.4), on(side * 16.4, base + (4 + i) / 2, -934 - i * 3.6), look.stone, MAT.Slate)
 		end
-		for _, z in { -932, -954, -972 } do
-			Scenery.lantern(f, at(s * 19, if z < -950 then top else base, z), true)
+		s.pedestal(on(side * 19, base, -931))
+		s.pedestal(on(side * 21, top, -954))
+		s.fence(at(side * 23.4, top, -951), at(side * 23.4, top, -966), true)
+		s.fence(at(side * 24, base, -928), at(side * 40, base, -922), true)
+	end
+
+	-- The cliff the door is cut into: courses of great blocks, broken along the top.
+	for x = -33, 33, 6 do
+		local high = 27 + rng:NextInteger(-3, 3) * 2 - math.max(0, math.abs(x) - 20) * 0.6
+		local open = math.abs(x) < 11
+		local y = if open then 21 else (if math.abs(x) > 23 then -6 else 0)
+		while y < high do
+			local tall = math.min(rng:NextNumber(4, 7), high - y + 1)
+			local proud = rng:NextNumber(0, 1.6)
+			part(f, V(6.2, tall, 6 + proud), on(x, top + y + tall / 2, -982 + proud / 2), s.shade(look.stone, 0.16), if rng:NextNumber() < 0.5 then MAT.Cobblestone else MAT.Slate)
+			y += tall
+		end
+		if not open and rng:NextNumber() < 0.55 then
+			s.glow(V(0.45, rng:NextNumber(1.6, 2.6), 0.2), on(x + rng:NextNumber(-1, 1), top + rng:NextNumber(4, 16), -977.3), look.glow)
+		end
+		trim(f, V(6.4, 0.8, 7), on(x, top + high + 0.4, -982), look.moss, MAT.Grass)
+		s.ivy(on(x, top + high, -977.6, SOUTH), 6, 9, 14)
+	end
+
+	-- The door itself
+	s.arch(on(0, top, -977.5, SOUTH), 17, 11, 4, true)
+	trim(f, V(26, 23, 1), on(0, top + 11.5, -983), look.dark:Lerp(C(0, 0, 0), 0.45), MAT.Cobblestone)
+	local way = trim(f, V(10, 13, 0.3), on(0, top + 6.5, -980.2), look.glow, MAT.ForceField)
+	Kit.light(way, look.glow, 36, 2)
+	s.door(on(0, top, -979.9, SOUTH), 10, 10)
+	s.emblem(on(0, top + 24.6, -977, SOUTH), 8)
+	Kit.light(trim(f, V(1, 1, 1), on(0, top + 24, -975), look.glow, MAT.Neon), look.glow, 26, 1.6)
+	for _, side in { -1, 1 } do
+		s.runestone(on(side * 13.6, top, -970, SOUTH), 10, C(86, 178, 255), true)
+		s.banner(on(side * 19.5, top + 20, -977, SOUTH), 4.6, 10)
+		s.brazier(on(side * 9.6, top, -973))
+	end
+
+	-- A waterfall off the cliff's left shoulder into a stone pool.
+	s.waterfall(on(-30, top + 19, -976.4, SOUTH), 7, 24)
+	part(f, V(14, 1, 10), on(-31, base + 0.5, -971), look.dark, MAT.Slate)
+	local pool = trim(f, V(12, 0.3, 8), on(-31, base + 1.2, -971), C(80, 180, 214), MAT.Glass)
+	pool.Transparency = 0.25
+	for _, v in { { -31, -966.2, 14, 1 }, { -37.6, -971, 1, 10 }, { -24.4, -971, 1, 10 } } do
+		part(f, V(v[3], 1.8, v[4]), on(v[1], base + 0.9, v[2]), look.stone, MAT.Cobblestone)
+	end
+
+	-- The old aqueduct behind it all
+	local deck = top + 34
+	for x = -54, 54, 18 do
+		part(f, V(4, deck - base + 4, 4), on(x, (deck + base - 4) / 2, -996), look.dark, MAT.Cobblestone)
+		trim(f, V(5, 1, 5), on(x, deck - 9, -996), look.light, MAT.Slate)
+		if x < 54 then
+			s.arch(on(x + 9, deck - 10, -996, SOUTH), 14, 0.5, 3, false)
 		end
 	end
-	-- The bell arch and the dark way in
-	local gate = CFrame.new(at(0, top, -974))
-	arch(f, gate, 18, 13, 4, C(150, 140, 150))
-	bell(f, at(0, top + 16, -974), 1.7)
-	trim(f, V(14, 17, 1), gate * CFrame.new(0, 8.5, -4), C(20, 14, 28), MAT.Slate)
-	local glow = trim(f, V(8, 11, 0.3), gate * CFrame.new(0, 6, -3.4), C(150, 96, 220), MAT.ForceField)
-	Kit.light(glow, C(170, 110, 240), 34, 2)
-	for _, s in { -1, 1 } do
-		banner(f, gate * CFrame.new(s * 14.5, 9, 1.5), C(88, 56, 120), GOLD)
-		part(f, V(6, 22, 6), gate * CFrame.new(s * 20, 11, -4), C(118, 112, 126), MAT.Cobblestone)
-		trim(f, V(7, 1.4, 7), gate * CFrame.new(s * 20, 22.6, -4), C(90, 86, 104), MAT.Slate)
+	part(f, V(116, 2.4, 6), on(0, deck, -996), look.stone, MAT.Slate)
+	for x = -56, 56, 5.6 do
+		trim(f, V(2.6, 1.8, 0.8), on(x, deck + 2, -993.4), s.shade(look.light, 0.1), MAT.Slate)
 	end
-	-- The mountain the crypt is cut into, and rock shelves either side of the climb.
+	for _, x in { -45, 45 } do
+		s.banner(on(x, deck - 1, -992.6, SOUTH), 5, 12)
+	end
+
+	-- The mountain behind, and rock shelves either side of the climb.
 	for i = -3, 3 do
 		Ground.mountain(at(i * 34, base - 10 - math.abs(i) * 2, -1052 - rng:NextNumber(0, 16)), rng:NextNumber(38, 52), rng)
 	end
-	for _, s in { -1, 1 } do
+	for _, side in { -1, 1 } do
 		for i = 1, 4 do
-			local x = s * (60 + i * 34)
+			local x = side * (60 + i * 34)
 			Ground.fill(math.min(x - 18, x + 18), math.max(x - 18, x + 18), H + base - 4, H + base + i * 7, -1024, -988 + i * 6, MAT.Rock)
 		end
 	end
+	for _, v in { { -44, -936 }, { -52, -958 }, { -46, -982 }, { 40, -934 }, { 50, -952 }, { 42, -976 }, { 56, -986 } } do
+		Scenery.pine(f, at(v[1], base, v[2]), rng:NextNumber(0.9, 1.25), rng)
+	end
+	Scenery.barrel(f, at(20, top, -963), rng)
+	Scenery.barrel(f, at(21.6, top, -960.4), rng)
+	Scenery.crate(f, at(18.4, top, -959), rng)
+	s.flowers(at(-21, base, -924), 3, 16)
+	s.flowers(at(22, base, -922), 3, 14)
+	s.crystals(on(27, base, -950), 1.2, true)
+	s.signpost(on(-19, base, -915, SOUTH), "BELLKEEPER'S CRYPT", "Rank E")
 	return door(f, Layout.Gates.crypt.position, "Bellkeeper's Crypt  (rank E)")
 end
 
@@ -244,71 +315,147 @@ local function archive(root: Instance, rng: Random): ProximityPrompt
 			trim(f, V(0.38, 0.9, 0.38), CFrame.new(at(x, h - 1.4, z) + offset), C(112, 76, 50), MAT.Fabric).CastShadow = false
 		end
 	end
+	local s = Stonework.new(f, Stonework.Themes.archive, rng)
+	local function on(x: number, y: number, z: number, face: CFrame?): CFrame
+		return CFrame.new(at(x, y, z)) * (face or CFrame.identity)
+	end
+	s.emblem(on(0, 21.5, 978, NORTH), 5.5)
+	Kit.light(trim(f, V(0.8, 0.8, 0.8), on(0, 21.5, 976), s.theme.glow, MAT.Neon), s.theme.glow, 22, 1.4)
+	for _, side in { -1, 1 } do
+		s.brazier(on(side * 9, 1.2, 972))
+		s.runestone(on(side * 13, 1.2, 956, NORTH), 8, s.theme.glow, true)
+		s.banner(on(side * 26, 15, 976.4, NORTH), 4.4, 8)
+		s.crystals(on(side * 22, 1.2, 938), 1, true)
+	end
+	s.signpost(on(21, 1.2, 934, NORTH * A(0, -0.35, 0)), "DROWNED LANTERN ARCHIVE", "Rank D")
 	return door(f, Layout.Gates.archive.position, "Drowned Lantern Archive  (rank D)")
 end
 
 ---------------------------------------------------------------- Rainwood Rootvault
+-- A gabled stone door under the oldest tree in Rainwood, its roots veined violet.
 local function rootvault(root: Instance, rng: Random): ProximityPrompt
 	local f = group(root, "RootvaultEntrance")
+	local s = Stonework.new(f, Stonework.Themes.rootvault, rng)
+	local look = s.theme
+	local function on(x: number, y: number, z: number, face: CFrame?): CFrame
+		return CFrame.new(at(x, y, z)) * (face or CFrame.identity)
+	end
 	Ground.surface(-648, -632, H, -192, -4, MAT.Ground)
-	Ground.surface(-700, -640, H, -200, -184, MAT.Cobblestone)
+	Ground.surface(-706, -640, H, -200, -184, MAT.Cobblestone)
 	-- The oldest tree in Rainwood: several great trunks grown into one.
-	for _, v in { { -736, -192, 2.6 }, { -728, -204, 1.9 }, { -730, -178, 2.1 } } do
+	for _, v in { { -738, -192, 2.6 }, { -730, -208, 1.9 }, { -732, -174, 2.1 } } do
 		Scenery.greatTree(f, at(v[1], 0, v[2]), v[3], rng)
 	end
-	local bark = C(112, 86, 62)
-	Kit.pillar(f, at(-731, 17, -192), 34, 11, bark, MAT.Wood)
+	local bark = C(104, 78, 56)
+	Kit.pillar(f, at(-733, 17, -192), 34, 12, bark, MAT.Wood)
 	for _ = 1, 34 do
 		local a, far = rng:NextNumber(0, math.pi * 2), rng:NextNumber(4, 24)
-		local position = at(-731 + math.cos(a) * far, rng:NextNumber(42, 62), -192 + math.sin(a) * far)
+		local position = at(-733 + math.cos(a) * far, rng:NextNumber(42, 62), -192 + math.sin(a) * far)
 		local size = rng:NextNumber(11, 18)
 		round(f, V(size, size * 0.6, size), position, C(84 + rng:NextInteger(0, 30), 124 + rng:NextInteger(0, 24), 52), MAT.LeafyGrass):AddTag("Foliage")
 		if rng:NextNumber() < 0.5 then
 			trim(f, V(0.5, rng:NextNumber(5, 11), 0.5), CFrame.new(position - V(0, size * 0.55, 0)), C(104, 142, 62), MAT.Grass).CastShadow = false
 		end
 	end
-	-- Roots arch from high on the trunk out over the ruins and down into the ground.
-	local function root(points: { Vector3 }, thick: number)
-		for i = 1, #points - 1 do
-			local from, to = points[i], points[i + 1]
-			local d = thick * (1 - (i - 1) * 0.22)
-			part(f, V(d, d, (to - from).Magnitude + d * 0.6), CFrame.lookAt((from + to) / 2, to), bark, MAT.Wood, false)
+	-- Huge roots pour from high on the trunk, over the door and down into the ground: a curve of
+	-- many tapering, knotted lengths, cracked here and there with violet light.
+	local function root(a: Vector3, b: Vector3, c: Vector3, d: Vector3, thick: number)
+		local function point(t: number): Vector3
+			local u = 1 - t
+			return a * u ^ 3 + b * (3 * u * u * t) + c * (3 * u * t * t) + d * t ^ 3
+		end
+		local last = a
+		for i = 1, 11 do
+			local to = point(i / 11) + if i < 11 then V(rng:NextNumber(-0.7, 0.7), rng:NextNumber(-0.6, 0.6), rng:NextNumber(-0.7, 0.7)) else Vector3.zero
+			local width = thick * (1 - i / 11 * 0.55)
+			local turn = CFrame.lookAt((last + to) / 2, to)
+			local shade = bark:Lerp(C(0, 0, 0), rng:NextNumber(0.05, 0.3))
+			local limb = part(f, V((to - last).Magnitude + width * 0.62, width, width), turn * A(0, math.pi / 2, 0), shade, MAT.Wood, false)
+			limb.Shape = Enum.PartType.Cylinder
+			trim(f, V(1, 1, 1) * width * 0.94, CFrame.new(to), shade, MAT.Wood).Shape = Enum.PartType.Ball
+			-- a ridge of bark along its back, so it does not read as a pipe
+			trim(f, V(width * 0.42, width * 0.42, (to - last).Magnitude), turn * CFrame.new(rng:NextNumber(-0.3, 0.3) * width, width * 0.34, 0) * A(0, 0, math.pi / 4), bark, MAT.Wood)
+			if i > 2 and rng:NextNumber() < 0.55 then
+				s.glow(V(0.22, 0.22, rng:NextNumber(1, 2.6)), turn * CFrame.new(width * 0.5, rng:NextNumber(-0.2, 0.5) * width, 0) * A(rng:NextNumber(-0.5, 0.5), rng:NextNumber(-0.3, 0.3), 0), look.glow)
+			end
+			last = to
 		end
 	end
-	for _, v in { { -1, 16, 26 }, { 1, 16, 26 }, { -1, 9, 14 }, { 1, 9, 14 }, { -1, 22, 34 }, { 1, 22, 34 } } do
-		local s, high, spread = v[1], v[2], v[3]
-		root({ at(-729, high + 6, -192 + s * 3), at(-716, high + 3, -192 + s * spread * 0.45), at(-703, high * 0.55, -192 + s * spread * 0.8), at(-697, -1, -192 + s * spread) }, 3.6)
+	for _, v in { { -1, 22, 17 }, { 1, 22, 17 }, { -1, 10, 26 }, { 1, 10, 26 }, { -1, 30, 37 }, { 1, 30, 37 } } do
+		local side, high, spread = v[1], v[2], v[3]
+		root(
+			at(-731, high + 8, -192 + side * 3),
+			at(-712, high + 12, -192 + side * spread * 0.3),
+			at(-703, high * 0.5, -192 + side * spread * 1.05),
+			at(-697 - rng:NextNumber(0, 5), -1.5, -192 + side * spread),
+			rng:NextNumber(4.4, 5.6)
+		)
 	end
-	-- The ruined arch, facing east
-	local face = CFrame.new(at(-708, 0, -192)) * CFrame.Angles(0, -math.pi / 2, 0)
-	arch(f, face, 14, 9, 3.4, C(140, 140, 126))
-	trim(f, V(10, 13, 0.8), face * CFrame.new(0, 6.5, 2.2), C(12, 24, 18), MAT.Slate)
-	local glow = trim(f, V(7, 9, 0.3), face * CFrame.new(0, 4.8, 1.5), C(130, 240, 130), MAT.ForceField)
-	Kit.light(glow, C(140, 240, 140), 32, 2)
-	trim(f, V(9, 1.6, 4), face * CFrame.new(0, 16.4, 0), C(94, 130, 62), MAT.Grass)
-	for _, s in { -1, 1 } do
-		for i = 1, 4 do
-			local h = rng:NextNumber(3, 9)
-			part(f, V(4.4, h, 2.6), face * CFrame.new(s * (8 + i * 5), h / 2, i * 0.8), C(128, 128, 116), MAT.Cobblestone)
-			trim(f, V(4.8, 0.8, 3), face * CFrame.new(s * (8 + i * 5), h + 0.3, i * 0.8), C(94, 130, 62), MAT.Grass)
+
+	-- The door: a round arch under two great sloped stones
+	part(f, V(3, 24, 22), on(-713, 11, -192), look.dark, MAT.Cobblestone)
+	trim(f, V(0.6, 12, 9), on(-711.2, 6, -192), C(20, 14, 26), MAT.Slate)
+	s.arch(on(-708.5, 0, -192, EAST), 13, 9, 3.6, true)
+	s.door(on(-710.6, 0, -192, EAST), 8, 8.5)
+	local way = trim(f, V(0.3, 11, 9), on(-709.6, 5.5, -192), look.glow, MAT.ForceField)
+	Kit.light(way, look.glow, 32, 2)
+	s.gable(on(-708.5, 15.5, -192, EAST), 23, 10, 3.6)
+	s.emblem(on(-706.2, 20, -192, EAST), 6.5)
+	Kit.light(trim(f, V(0.6, 0.6, 0.6), on(-704, 20, -192), GOLD, MAT.Neon), GOLD, 18, 1.2)
+	for i = 0, 1 do
+		part(f, V(3, 0.5 * (2 - i), 18 - i * 3), on(-702.5 - i * 3, 0.25 * (2 - i) - 0.5 + i * 0.5, -192), look.light, MAT.Slate)
+	end
+	for _, side in { -1, 1 } do
+		s.wall(on(-709.5, 0, -192 + side * 14.5, EAST), 10, 12, true)
+		s.wall(on(-708, 0, -192 + side * 23, EAST * A(0, side * 0.25, 0)), 9, 8, true)
+		s.banner(on(-707, 11.4, -192 + side * 14.5, EAST), 4.4, 8)
+		s.brazier(on(-701, 0, -192 + side * 11))
+		s.pedestal(on(-690, 0, -192 + side * 12.5))
+		s.pedestal(on(-654, 0, -192 + side * 12.5))
+		s.fence(at(-687, 0, -192 + side * 10), at(-658, 0, -192 + side * 10), true)
+		s.waterfall(on(-722, 20, -192 + side * 34, EAST), 7, 20)
+		part(f, V(6, 21, 11), on(-726, 10.5, -192 + side * 34), look.dark, MAT.Slate)
+		local pool = trim(f, V(10, 0.35, 12), on(-716, 0.35, -192 + side * 34), C(80, 180, 214), MAT.Glass)
+		pool.Transparency = 0.3
+		for _, v in { { -710.6, 0, 1, 13 }, { -716, 6.6, 11, 1 }, { -716, -6.6, 11, 1 } } do
+			part(f, V(v[3], 1.2, v[4]), on(v[1], 0.6, -192 + side * 34 + v[2]), look.stone, MAT.Cobblestone)
 		end
-		Scenery.lantern(f, at(-694, 0, -192 + s * 11), true)
-		Scenery.lantern(f, at(-652, 0, -192 + s * 13), true)
+		s.crystals(on(-702, 0, -192 + side * 21), 1.3, true)
+		s.crystals(on(-694, 0, -192 + side * 30), 0.9, false)
+		s.flowers(at(-690, 0, -192 + side * 18), 4, 18)
 	end
+
+	-- The old aqueduct through the trees behind, hung with red
+	for z = -246, -138, 18 do
+		part(f, V(4, 36, 4), on(-774, 14, z), look.dark, MAT.Cobblestone)
+		trim(f, V(5, 1, 5), on(-774, 23, z), look.light, MAT.Slate)
+		if z < -138 then
+			s.arch(on(-774, 22, z + 9, EAST), 14, 0.5, 3, false)
+		end
+	end
+	part(f, V(6, 2.4, 116), on(-774, 32, -192), look.stone, MAT.Slate)
+	for _, z in { -228, -156 } do
+		s.banner(on(-770.4, 31, z, EAST), 5, 12)
+	end
+
+	Scenery.barrel(f, at(-697, 0, -178.5), rng)
+	Scenery.barrel(f, at(-694.4, 0, -177.6), rng)
+	Scenery.crate(f, at(-697.6, 0, -205.5), rng)
+	Scenery.crate(f, at(-694.8, 0, -206.2), rng)
+	s.signpost(on(-650, 0, -204, SOUTH), "RAINWOOD ROOTVAULT", "Rank C")
 	Scenery.lantern(f, at(-628, 0, -96), true)
-	-- glowing blue mushrooms
-	for _ = 1, 26 do
-		local x, z = rng:NextNumber(-744, -640), rng:NextNumber(-250, -134)
-		if math.abs(z + 192) < 12 then
+	for _ = 1, 22 do
+		local x, z = rng:NextNumber(-744, -640), rng:NextNumber(-256, -128)
+		if math.abs(z + 192) < 40 and x < -690 or math.abs(z + 192) < 13 then
 			continue
 		end
 		local h = rng:NextNumber(0.7, 2)
 		trim(f, V(0.3, h, 0.3), CFrame.new(at(x, h / 2, z)), C(200, 224, 230), MAT.SmoothPlastic)
-		round(f, V(h * 1.3, h * 0.8, h * 1.3), at(x, h, z), C(110, 220, 255), MAT.Neon)
+		round(f, V(h * 1.3, h * 0.8, h * 1.3), at(x, h, z), look.crystal, MAT.Neon)
 	end
 	for _ = 1, 16 do
-		local x, z = rng:NextNumber(-752, -636), rng:NextNumber(-254, -130)
-		if math.abs(z + 192) > 22 then
+		local x, z = rng:NextNumber(-752, -636), rng:NextNumber(-258, -126)
+		if math.abs(z + 192) > 46 then
 			Scenery.fern(f, at(x, 0, z), rng:NextNumber(1, 1.8), rng)
 		end
 	end
