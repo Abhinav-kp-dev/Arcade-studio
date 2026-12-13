@@ -19,7 +19,10 @@ from parts, so everything is in this repo. See `docs/TESTING.md` for what has be
 | Creature ground and obstacle steering | `src/server/Services/Footing.luau` |
 | Forest tree generator (upload its files, then set the mesh ids in `Config/Models.luau`) | `tools/make_trees.py` |
 | Shop buildings | `src/server/World/Market.luau` |
-| Shop prices and swords | `src/shared/Config/Shop.luau`, `src/server/Services/Shops.luau` |
+| Shop prices | `src/shared/Config/Shop.luau`, `src/server/Services/Shops.luau` |
+| The fifteen swords, their powers and recipes ([docs/SWORDS.md](docs/SWORDS.md)) | `src/shared/Config/Swords.luau` |
+| Sword models, swing moves | `src/shared/SwordModels.luau`, `src/client/Visuals/Swings.luau` |
+| Forging, Robux passes, the training racks | `src/server/Services/Forge.luau`, `src/client/UI/Forge.luau` |
 | Pets | `src/server/Services/Spirits.luau`, `src/shared/Config/Spirits.luau` |
 | Roaming enemies, gathering, Lantern Night | `src/server/Services/Wilds.luau` |
 | Mission areas | `src/server/World/Arenas.luau` |

@@ -6,7 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Config.Balance)
 local Remotes = require(Shared.Remotes)
-local ShopConfig = require(Shared.Config.Shop)
+local Swords = require(Shared.Config.Swords)
+local SwordModels = require(Shared.SwordModels)
 local Actors = require(script.Parent.Actors)
 local PlayerData = require(script.Parent.PlayerData)
 
@@ -46,26 +47,154 @@ local function offCooldown(player: Player, name: string, seconds: number): boole
 	return true
 end
 
-local function strike(player: Player, damage: number, stagger: number, range: number, minDot: number, staggeredBonus: number?)
+-- The sword in your hand: one you are trying on a training ground, else the one you chose.
+function Combat.swordId(player: Player): string
+	local entry = PlayerData.get(player)
+	if not entry then
+		return "oath"
+	end
+	if entry.trial then
+		return entry.trial
+	end
+	return if PlayerData.swords(player)[entry.data.sword] then entry.data.sword else "oath"
+end
+
+local function heal(player: Player, amount: number)
+	local _, humanoid = body(player)
+	if humanoid and humanoid.Health < humanoid.MaxHealth then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + amount)
+	end
+end
+
+local function mayHit(player: Player, actor): boolean
+	if actor.kind == "dummy" then
+		return true
+	end
+	-- A sword borrowed from a training rack only ever cuts straw.
+	local entry = PlayerData.get(player)
+	if entry and entry.trial then
+		return false
+	end
+	return actor.wild or canHit(player, actor)
+end
+
+local function hurt(player: Player, actor, amount: number, stagger: number): number
+	local at = actor.root.Position
+	local dealt = Actors.damage(actor, amount, stagger, player)
+	if dealt > 0 then
+		Remotes.fxNear(at, { kind = "hit", position = at + Vector3.new(0, if actor.kind == "orin" then 8 else 4, 0), amount = dealt, by = player.UserId })
+	end
+	return dealt
+end
+
+type Blow = {
+	damage: number, stagger: number, range: number, minDot: number,
+	staggeredBonus: number?, power: string?,
+}
+
+-- One blow of a sword. `power` is set on the third blow of the combo (and on every blow for
+-- the riposte), and changes who it reaches and what it leaves behind.
+local function strike(player: Player, blow: Blow)
 	local root = body(player)
 	if not root then
 		return
 	end
-	local entry = PlayerData.get(player)
-	local sword = ShopConfig.Items[entry and entry.data.sword or "oath"] or ShopConfig.Items.oath
-	damage *= sword.Damage
-	for _, actor in Actors.inRange(root.Position, root.CFrame.LookVector, range, minDot) do
-		if actor.kind == "dummy" or actor.wild or canHit(player, actor) then
-			local amount = damage
-			if staggeredBonus and actor.state == "staggered" then
-				amount *= staggeredBonus
-			end
-			local at = actor.root.Position
-			local dealt = Actors.damage(actor, amount, stagger, player)
-			if dealt > 0 then
-				Remotes.fxNear(at, { kind = "hit", position = at + Vector3.new(0, if actor.kind == "orin" then 8 else 4, 0), amount = dealt, by = player.UserId })
+	local sword = Swords.get(Combat.swordId(player))
+	local damage = blow.damage * sword.damage
+	local stagger = blow.stagger * sword.stagger
+	local range, minDot, power = blow.range, blow.minDot, blow.power
+	local bonus = blow.staggeredBonus
+	if power == "grit" then
+		stagger *= 1.5
+	elseif power == "heavy" then
+		stagger *= 2
+	elseif power == "riposte" then
+		bonus = math.max(bonus or 1, 1.5)
+	elseif power == "tide" then
+		range, minDot = range + 3, -0.25
+	elseif power == "flare" then
+		range, minDot = 13, -1
+	elseif power == "shatter" then
+		range, minDot = 14, -1
+		damage *= 1.2
+		stagger *= 2.5
+	end
+
+	local origin, look = root.Position, root.CFrame.LookVector
+	if power == "drain" then
+		for _, actor in Actors.inRange(origin, look, range + 5, 0.2) do
+			if mayHit(player, actor) then
+				local away = (actor.root.Position - origin) * Vector3.new(1, 0, 1)
+				if away.Magnitude > 4 then
+					Actors.push(actor, -away.Unit, math.min(6, away.Magnitude - 4))
+				end
 			end
 		end
+	end
+
+	local struck, total, places = {}, 0, {}
+	for _, actor in Actors.inRange(origin, look, range, minDot) do
+		if mayHit(player, actor) then
+			local amount = damage
+			if bonus and actor.state == "staggered" then
+				amount *= bonus
+			end
+			local at = actor.root.Position
+			local dealt = hurt(player, actor, amount, stagger)
+			if dealt > 0 then
+				struck[actor] = true
+				total += dealt
+				table.insert(places, at)
+				local away = (at - origin) * Vector3.new(1, 0, 1)
+				if power == "root" then
+					Actors.slow(actor, 0, 2)
+					heal(player, 4)
+				elseif power == "frost" then
+					Actors.slow(actor, 0.5, 3)
+				elseif power == "burn" then
+					Actors.burn(actor, 6, 5, player)
+				elseif power == "tide" and away.Magnitude > 0.5 then
+					Actors.push(actor, away.Unit, 9)
+				end
+			end
+		end
+	end
+
+	-- Leaps from foe to foe, so it needs one blow to have landed first.
+	if power == "chain" and places[1] then
+		local from, links = places[1], 0
+		for _, actor in Actors.inRange(from, look, 16, -1) do
+			if links >= 3 then
+				break
+			end
+			if not struck[actor] and mayHit(player, actor) then
+				local at = actor.root.Position
+				if hurt(player, actor, damage * 0.6, stagger * 0.5) > 0 then
+					struck[actor] = true
+					links += 1
+					table.insert(places, at)
+				end
+			end
+		end
+	end
+
+	if total > 0 then
+		if power == "oathlight" then
+			heal(player, 8)
+		elseif power == "drain" then
+			heal(player, total / 3)
+		end
+	end
+	if power == "guide" then
+		for _, other in Players:GetPlayers() do
+			local theirs = body(other)
+			if theirs and (theirs.Position - origin).Magnitude <= 20 then
+				heal(other, 15)
+			end
+		end
+	end
+	if power and power ~= "riposte" then
+		Remotes.fxNear(origin, { kind = "power", power = power, position = origin, look = look, targets = places, userId = player.UserId })
 	end
 end
 
@@ -81,16 +210,40 @@ local function swing(player: Player, style: string)
 end
 
 local function attack(player: Player)
-	if not body(player) or not offCooldown(player, "attack", Balance.Attack.Cooldown) then
+	local sword = Swords.get(Combat.swordId(player))
+	if not body(player) or not offCooldown(player, "attack", sword.cooldown) then
 		return
 	end
 	local c = combo[player] or { index = 0, at = 0 }
 	local t = os.clock()
-	c.index = if t - c.at > Balance.Attack.ComboReset then 1 else c.index % 3 + 1
+	c.index = if t - c.at > Balance.Attack.ComboReset + sword.cooldown then 1 else c.index % 3 + 1
 	c.at = t
 	combo[player] = c
 	swing(player, "combo" .. c.index)
-	task.delay(0.12, strike, player, Balance.Attack.Damage[c.index], Balance.Attack.Stagger[c.index], Balance.Attack.Range, 0.25)
+	local duration, impact = Swords.timing(sword.id, c.index)
+	if c.index == 3 then
+		ready[player].attack = t + duration * 0.9
+	end
+	local power = if c.index == 3 or sword.power == "riposte" then sword.power else nil
+	local blow: Blow = {
+		damage = Balance.Attack.Damage[c.index], stagger = Balance.Attack.Stagger[c.index], range = sword.range, minDot = 0.25, power = power,
+	}
+	task.delay(impact, function()
+		-- The sword may have been put away between the swing and the landing.
+		if Swords.get(Combat.swordId(player)) ~= sword then
+			return
+		end
+		strike(player, blow)
+		if power == "twin" then
+			task.wait(0.16)
+			strike(player, { damage = blow.damage, stagger = blow.stagger, range = blow.range, minDot = blow.minDot })
+			local list = ready[player]
+			if list then
+				list.dodge = 0
+				Remotes.get("Fx"):FireClient(player, { kind = "ready", ability = "dodge" })
+			end
+		end
+	end)
 end
 
 local function dodge(player: Player)
@@ -114,82 +267,62 @@ local function technique(player: Player, name: unknown)
 		Actors.setInvulnerable(player, cfg.Invuln)
 		nearby(player, { kind = "dash", userId = player.UserId, style = "reed" })
 		swing(player, "reed")
-		strike(player, cfg.Damage, cfg.Stagger, cfg.Range, 0.6)
+		strike(player, { damage = cfg.Damage, stagger = cfg.Stagger, range = cfg.Range, minDot = 0.6 })
 	elseif name == "ash" then
 		local cfg = Balance.AshArc
 		if not offCooldown(player, "ash", cfg.Cooldown) then
 			return
 		end
 		swing(player, "ash")
-		task.delay(0.25, strike, player, cfg.Damage, cfg.Stagger, cfg.Range, -0.35, cfg.StaggeredBonus)
+		task.delay(0.25, strike, player, { damage = cfg.Damage, stagger = cfg.Stagger, range = cfg.Range, minDot = -0.35, staggeredBonus = cfg.StaggeredBonus })
 	end
 end
 
--- How each sword looks: blade length, width and colour, a glowing edge, the guard and the trail.
-local LOOKS = {
-	oath = { length = 3, width = 0.34, blade = Color3.fromRGB(214, 226, 240), edge = Color3.fromRGB(150, 220, 255), guard = Color3.fromRGB(214, 172, 90), trail = Color3.fromRGB(180, 230, 255) },
-	iron = { length = 3.7, width = 0.5, blade = Color3.fromRGB(150, 154, 164), guard = Color3.fromRGB(96, 92, 100), trail = Color3.fromRGB(230, 232, 240) },
-	moonsteel = { length = 3.9, width = 0.42, blade = Color3.fromRGB(196, 214, 255), edge = Color3.fromRGB(120, 255, 240), guard = Color3.fromRGB(150, 160, 220), trail = Color3.fromRGB(140, 250, 250), light = Color3.fromRGB(140, 220, 255) },
-	lantern = { length = 4.4, width = 0.66, blade = Color3.fromRGB(255, 214, 140), edge = Color3.fromRGB(255, 150, 50), guard = Color3.fromRGB(120, 60, 40), trail = Color3.fromRGB(255, 180, 80), light = Color3.fromRGB(255, 170, 80) },
-}
-
--- A sword welded to the right hand: blade, guard, grip and a trail used while swinging.
+-- The sword is welded into the right hand, with a clear spine along the blade for the trail.
 local function giveSword(player: Player, character: Model)
 	local hand = character:WaitForChild("RightHand", 5) or character:FindFirstChild("Right Arm")
 	if not hand or not hand:IsA("BasePart") or character:FindFirstChild("OathSword") then
 		return
 	end
-	local entry = PlayerData.get(player)
-	local look = LOOKS[entry and entry.data.sword or "oath"] or LOOKS.oath
-	local sword = Instance.new("Model")
-	sword.Name = "OathSword"
+	local info = Swords.get(Combat.swordId(player))
 	local grip = hand.CFrame * CFrame.new(0, -0.15, 0) * CFrame.Angles(math.rad(-90), 0, 0)
-	local function piece(name: string, size: Vector3, offset: Vector3, color: Color3, material: Enum.Material)
-		local part = Instance.new("Part")
-		part.Name = name
-		part.Size = size
-		part.Color = color
-		part.Material = material
-		part.CanCollide = false
-		part.CanQuery = false
-		part.Massless = true
-		part.CFrame = grip * CFrame.new(offset)
-		local weld = Instance.new("WeldConstraint")
-		weld.Part0 = hand
-		weld.Part1 = part
-		weld.Parent = part
-		part.Parent = sword
-		return part
-	end
-	local middle = 0.65 + look.length / 2
-	piece("Grip", Vector3.new(0.25, 1, 0.25), Vector3.new(0, 0, 0), Color3.fromRGB(70, 44, 60), Enum.Material.Fabric)
-	piece("Pommel", Vector3.new(0.36, 0.3, 0.36), Vector3.new(0, -0.6, 0), look.guard, Enum.Material.Metal)
-	piece("Guard", Vector3.new(look.width * 3.2, 0.2, 0.35), Vector3.new(0, 0.58, 0), look.guard, Enum.Material.Metal)
-	local blade = piece("Blade", Vector3.new(look.width, look.length, 0.09), Vector3.new(0, middle, 0), look.blade, Enum.Material.Metal)
-	piece("Tip", Vector3.new(look.width * 0.6, 0.45, 0.085), Vector3.new(0, middle + look.length / 2 + 0.2, 0), look.blade, Enum.Material.Metal)
-	if look.edge then
-		piece("Edge", Vector3.new(0.09, look.length, 0.11), Vector3.new(look.width / 2 - 0.03, middle, 0), look.edge, Enum.Material.Neon)
-	end
-	if look.light then
-		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness = look.light, 10, 1
-		light.Parent = blade
+	local sword = SwordModels.build(info.id, grip, character)
+	sword.Name = "OathSword"
+
+	local blade = Instance.new("Part")
+	blade.Name = "Blade"
+	blade.Size = Vector3.new(0.05, 4, 0.05)
+	blade.Transparency = 1
+	blade.CanCollide = false
+	blade.CanQuery = false
+	blade.CanTouch = false
+	blade.Massless = true
+	blade.CFrame = grip * CFrame.new(0, 3, 0)
+	blade.Parent = sword
+	for _, part in sword:GetChildren() do
+		if part:IsA("BasePart") then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = hand
+			weld.Part1 = part
+			weld.Parent = part
+			part.Anchored = false
+		end
 	end
 	local a0 = Instance.new("Attachment")
-	a0.Position = Vector3.new(0, -look.length / 2 + 0.1, 0)
+	a0.Position = Vector3.new(0, -1.9, 0)
 	a0.Parent = blade
 	local a1 = Instance.new("Attachment")
-	a1.Position = Vector3.new(0, look.length / 2, 0)
+	a1.Position = Vector3.new(0, 1.9, 0)
 	a1.Parent = blade
 	local trail = Instance.new("Trail")
 	trail.Attachment0, trail.Attachment1 = a0, a1
 	trail.Lifetime = 0.16
-	trail.Color = ColorSequence.new(look.trail)
+	trail.Color = ColorSequence.new(info.trail)
 	trail.Transparency = NumberSequence.new(0.2, 1)
 	trail.LightEmission = 0.8
 	trail.Enabled = false
 	trail.Parent = blade
-	sword.Parent = character
+	character:SetAttribute("Sword", info.id)
 end
 
 -- Swaps the sword in hand for the one now equipped.

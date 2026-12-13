@@ -186,6 +186,57 @@ function Actors.damage(actor, amount: number, stagger: number, by: Player?)
 	return amount
 end
 
+-- What sword powers leave behind. The warden is too great to be held or thrown.
+function Actors.slow(actor, factor: number, seconds: number)
+	if not actor.alive or actor.passive then
+		return
+	end
+	if actor.kind == "orin" then
+		factor = math.max(factor, 0.7)
+	end
+	actor.slowFactor, actor.slowUntil = factor, now() + seconds
+	if actor.nextAttack then
+		actor.nextAttack = math.max(actor.nextAttack, now() + seconds * 0.4)
+	end
+end
+
+function Actors.burn(actor, damage: number, ticks: number, by: Player)
+	if actor.alive then
+		actor.burn = { damage = damage, ticks = ticks, next = now() + 0.8, by = by }
+	end
+end
+
+function Actors.push(actor, direction: Vector3, distance: number)
+	if not actor.alive or actor.passive or actor.kind == "orin" or actor.kind == "dummy" then
+		return
+	end
+	local pos = actor.root.Position
+	local travelled = 0
+	while travelled < distance do
+		local step = math.min(1.5, distance - travelled)
+		local heading = Footing.steer(pos, direction, step + 1.6)
+		-- Stop at a wall rather than sliding round it.
+		if not heading or heading:Dot(direction) < 0.95 then
+			break
+		end
+		local nextPos = pos + direction * step
+		local b = actor.bounds
+		if b and (nextPos.X < b[1] or nextPos.X > b[2] or nextPos.Z < b[3] or nextPos.Z > b[4]) then
+			break
+		end
+		if actor.wild and Layout.inTown(nextPos, 8) then
+			break
+		end
+		pos = nextPos
+		travelled += step
+	end
+	local ground = Footing.ground(pos, 3, 4)
+	if ground then
+		pos = Vector3.new(pos.X, ground, pos.Z)
+	end
+	actor.root.CFrame = CFrame.new(pos) * actor.root.CFrame.Rotation
+end
+
 function Actors.inRange(origin: Vector3, look: Vector3, range: number, minDot: number)
 	local found = {}
 	for actor in active do
@@ -248,6 +299,10 @@ local function crowding(actor, position: Vector3): Vector3
 end
 
 local function move(actor, goal: Vector3, speed: number, dt: number, face: Vector3)
+	-- Slowed by frost, or held fast by thorns (a factor of 0).
+	if actor.slowUntil and now() < actor.slowUntil then
+		speed *= actor.slowFactor
+	end
 	local pos = actor.root.Position
 	local delta = flat(goal - pos)
 	local nextPos = pos
@@ -350,10 +405,26 @@ local function startAttack(actor, target)
 end
 
 local function step(actor, dt: number)
+	local t = now()
+	local burn = actor.burn
+	if burn and t >= burn.next then
+		burn.next = t + 0.8
+		burn.ticks -= 1
+		if burn.ticks <= 0 then
+			actor.burn = nil
+		end
+		local at = actor.root.Position
+		local dealt = Actors.damage(actor, burn.damage, 0, burn.by)
+		if dealt > 0 then
+			Remotes.fxNear(at, { kind = "burn", position = at + Vector3.new(0, 4, 0), amount = dealt })
+		end
+		if not actor.alive then
+			return
+		end
+	end
 	if actor.kind == "dummy" then
 		return
 	end
-	local t = now()
 	if actor.state == "windup" then
 		if t >= actor.stateEnd then
 			local attack = actor.attack

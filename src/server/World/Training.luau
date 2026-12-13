@@ -4,7 +4,10 @@
 -- gate, +X is on your left.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Layout = require(ReplicatedStorage:WaitForChild("Shared").Layout)
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Layout = require(Shared.Layout)
+local Swords = require(Shared.Config.Swords)
+local SwordModels = require(Shared.SwordModels)
 local Kit = require(script.Parent.Kit)
 local Craft = require(script.Parent.Craft)
 local Scenery = require(script.Parent.Scenery)
@@ -28,8 +31,9 @@ local HW, HD = Layout.TrainingSize.width / 2, Layout.TrainingSize.depth / 2
 local GATE = 7 -- half the opening
 
 export type Dummy = { at: Vector3, look: string, face: Vector3 }
+export type Rack = { id: string, prompt: ProximityPrompt }
 
-local function yard(parent: Instance, index: number, spot: any, rng: Random, dummies: { Dummy })
+local function yard(parent: Instance, index: number, spot: any, rng: Random, dummies: { Dummy }, racks: { Rack })
 	local red = spot.style == "lantern"
 	local cf = CF(Layout.at(spot.x, 0, spot.z)) * ANG(0, math.pi, 0)
 	local model = Instance.new("Model")
@@ -459,6 +463,28 @@ local function yard(parent: Instance, index: number, spot: any, rng: Random, dum
 		blocker(CF(rx + 1.2, 2, -2), V(4.2, 4, 3.2))
 	end
 
+	------------------------------------------------------------ the sword racks
+	-- All fifteen stand inside the front fence, weakest on your left, either side of the gate.
+	local rackZ = -HD + 2.1
+	for _, s in { -1, 1 } do
+		local middle = s * 15.7
+		deco(CF(middle, 0.35, rackZ), V(17, 0.5, 1.5), DARK, WOOD)
+		deco(CF(middle, 1.15, rackZ - 0.55), V(17, 0.3, 0.3), TIMBER, WOOD)
+		for _, x in { -8.4, 0, 8.4 } do
+			deco(CF(middle + x, 0.9, rackZ - 0.55), V(0.4, 1.8, 0.4), TIMBER, WOOD)
+		end
+		blocker(CF(middle, 1.5, rackZ), V(17, 3, 1.6))
+	end
+	for i, id in Swords.Order do
+		local x = if i <= 8 then -23.3 + (i - 1) * 2.17 else 8.6 + (i - 9) * 2.45
+		SwordModels.build(id, cf * CF(x, 1.75, rackZ), model, 0.8)
+		local hand = deco(CF(x, 2.6, rackZ + 0.5), V(0.4, 0.4, 0.4), DARK, WOOD)
+		hand.Transparency = 1
+		local prompt = Kit.prompt(hand, "Try it", Swords.List[id].name)
+		prompt.MaxActivationDistance = 5.5
+		table.insert(racks, { id = id, prompt = prompt })
+	end
+
 	------------------------------------------------------------ planting at the gate
 	for _, s in { -1, 1 } do
 		local foot = V(s * (GATE + 4.5), 0, -HD - 2.6)
@@ -478,13 +504,13 @@ local function yard(parent: Instance, index: number, spot: any, rng: Random, dum
 	end
 end
 
--- Builds both grounds and returns where their practice dummies stand.
-function Training.build(parent: Instance, rng: Random): { Dummy }
-	local dummies: { Dummy } = {}
+-- Builds both grounds. Returns where their practice dummies stand, and the racked swords.
+function Training.build(parent: Instance, rng: Random): ({ Dummy }, { Rack })
+	local dummies: { Dummy }, racks: { Rack } = {}, {}
 	for index, spot in Layout.TrainingGrounds do
-		yard(parent, index, spot, rng, dummies)
+		yard(parent, index, spot, rng, dummies, racks)
 	end
-	return dummies
+	return dummies, racks
 end
 
 return Training

@@ -80,10 +80,30 @@ Frame rate could not be judged: Studio held 15 per second with the trees shown o
 | Walking in through the gate of the red ground | Pass |
 | Walking in through the gate of the blue ground | Not confirmed: the one scripted walk ended elsewhere |
 
+## Results for the fifteen swords and forging (one player)
+| Case | Result |
+|---|---|
+| A new player holds the wooden sword | Pass |
+| Order, gather wood, iron and coin, forge the notched iron sword; materials and coin taken | Pass |
+| Refused without coin; order ignored away from the smithy | Pass |
+| All fifteen on the straw dummies: damage rises with tier, area powers reach three | Pass |
+| Swings play on the real attack key, spins and two-handed moves included | Pass |
+| Chasing husk over 1.2 s: 10.8 studs normally, 5.4 frost-slowed, 0 rooted | Pass |
+| Tide throws a husk back 8.5 studs; Emberjaw burns; Duskfang heals; husks drop cores | Pass |
+| A sword off the training rack, returned on leaving the ground; it still hits dummies | Pass |
+| Damage arrives with the blade (about 0.07 s after it, on one machine) | Pass |
+| Sword tip stays above the floor at the moment each move lands (leap slam touches it) | Pass |
+| The 27 new gathering spots: dry and clear | Pass |
+| All three contracts again after the combat changes, ending at rank D | Pass |
+| World size, with the training grounds and racks | about 48,900 parts |
+
 ## Not tested
+- [ ] A real Robux purchase (the Game Passes do not exist yet)
+- [ ] Forging anything above the notched iron sword by gathering for it
+- [ ] Swords and materials surviving a rejoin, and the old four swords carrying over
+- [ ] Seeing another player's sword swings; the forge window on a phone
 - [ ] The blue training ground's gate, walked by hand
 - [ ] The cottage door, roof fade and lock since the shared stone and slate code was split out
-- [ ] The three contracts since the cottage, shop and training ground changes
 - [ ] Drinking a tonic (H), armour, the two dearest swords, furniture from the shop
 - [ ] Frame rate in the dense forest (about 44,000 parts and up to 14 million triangles in the forest)
 - [ ] Two or more real players: parties, shared runs, health scaling, leaving mid-run, visiting a cottage.

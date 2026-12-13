@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Config.Balance)
 local ShopConfig = require(Shared.Config.Shop)
 local Remotes = require(Shared.Remotes)
+local Swords = require(Shared.Config.Swords)
 local ActorController = require(script.Parent.ActorController)
 local EffectsController = require(script.Parent.EffectsController)
 
@@ -28,9 +29,23 @@ function InputController.cooldown(name: string): (number, number)
 	return math.clamp(left / (DURATION[name] or 1), 0, 1), left
 end
 
+-- The sword now in hand; the server writes its name on your character.
+local function sword()
+	return Swords.get(player.Character and player.Character:GetAttribute("Sword"))
+end
+
+local function comboLasts(): number
+	return Balance.Attack.ComboReset + sword().cooldown
+end
+
 -- Current step of the sword combo (0 once it has lapsed).
 function InputController.combo(): number
-	return if os.clock() - comboAt < Balance.Attack.ComboReset then comboIndex else 0
+	return if os.clock() - comboAt < comboLasts() then comboIndex else 0
+end
+
+-- A power has refreshed an ability.
+function EffectsController.onReady(name: string)
+	readyAt[name] = 0
 end
 
 local function body(): (Model?, Humanoid?, BasePart?)
@@ -113,13 +128,19 @@ local function dash(speed: number, time: number)
 end
 
 function InputController.attack()
+	DURATION.attack = sword().cooldown
 	if not use("attack", InputController.attack) then
 		return
 	end
-	faceNearest(13)
+	faceNearest(sword().range + 3)
 	local t = os.clock()
-	comboIndex = if t - comboAt > Balance.Attack.ComboReset then 1 else comboIndex % 3 + 1
+	comboIndex = if t - comboAt > comboLasts() then 1 else comboIndex % 3 + 1
 	comboAt = t
+	if comboIndex == 3 then
+		-- Let the finisher finish.
+		DURATION.attack = Swords.timing(sword().id, 3)
+		readyAt.attack = t + DURATION.attack
+	end
 	EffectsController.swing(player.Character, "combo" .. comboIndex)
 	Remotes.get("Attack"):FireServer()
 end

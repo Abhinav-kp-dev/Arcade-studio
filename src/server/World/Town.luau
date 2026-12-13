@@ -139,7 +139,7 @@ local function buildCountryside(root: Instance, rng: Random, out)
 	local country = group(root, "Countryside")
 
 	-- Training grounds: their dummies are live targets, spawned by the server.
-	out.Dummies = Training.build(country, rng)
+	out.Dummies, out.SwordRacks = Training.build(country, rng)
 
 	-- Windmill and fields
 	local mill = Scenery.prop(country, "windmill", CFrame.new(at(176, 0, 142)))

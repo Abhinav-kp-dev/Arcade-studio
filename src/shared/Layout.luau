@@ -144,7 +144,8 @@ Layout.Camps = {
 	{ 90, 260, 0, { "blot" } }, { -130, 300, 0, { "husk" } }, { 150, 470, 0, { "blot", "husk" } }, { -70, 580, 0, { "blot", "blot" } },
 }
 
--- Things to gather: {x, z, height, kind}. "herb" is a moonleaf, "letter" a lost letter.
+-- Things to gather: {x, z, height, kind}. "herb" is a moonleaf, "letter" a lost letter, and
+-- the rest are forging materials (see Config/Swords).
 Layout.Gather = {
 	{ -270, 40, 0, "herb" }, { -360, -90, 0, "letter" }, { -440, 20, 0, "herb" }, { -520, 110, 0, "herb" },
 	{ -600, -130, 0, "letter" }, { -690, 60, 0, "herb" }, { -240, -200, 0, "herb" },
@@ -152,6 +153,16 @@ Layout.Gather = {
 	{ 236, -60, 0, "letter" }, { 300, 180, 0, "herb" }, { 440, -120, 0, "herb" }, { 490, 260, 0, "letter" },
 	{ 40, 210, 0, "herb" }, { -200, 240, 0, "herb" }, { 180, 360, 0, "letter" }, { -120, 440, 0, "herb" }, { 60, 540, 0, "herb" },
 	{ -220, 600, 0, "letter" }, { 660, -110, 0, "letter" }, { 700, -30, 0, "herb" },
+	-- ashwood: just outside the west fence, then deeper into Rainwood
+	{ -214, 64, 0, "wood" }, { -236, -96, 0, "wood" }, { -292, -46, 0, "wood" }, { -372, -72, 0, "wood" }, { -452, 36, 0, "wood" }, { -536, 94, 0, "wood" },
+	-- iron: the north road and Rainwood
+	{ -66, -214, 0, "iron" }, { 58, -232, 0, "iron" }, { -294, 24, 0, "iron" }, { -462, -52, 0, "iron" }, { -600, -104, 0, "iron" }, { -166, -472, 12, "iron" },
+	-- frost crystal: the Marker Highlands
+	{ -196, -484, 12, "crystal" }, { -104, -640, 12, "crystal" }, { 176, -574, 12, "crystal" }, { -84, -548, 12, "crystal" }, { 104, -468, 12, "crystal" },
+	-- ember stone: the Old Bridge Gorge
+	{ 246, -74, 0, "ember" }, { 310, 166, 0, "ember" }, { 424, -130, 0, "ember" }, { 466, 232, 0, "ember" }, { 302, -198, 0, "ember" },
+	-- tide shell: Lantern Marsh
+	{ 54, 224, 0, "shell" }, { -186, 250, 0, "shell" }, { -104, 448, 0, "shell" }, { 76, 548, 0, "shell" }, { 168, 374, 0, "shell" },
 }
 
 -- The name of the part of the valley a position is in.

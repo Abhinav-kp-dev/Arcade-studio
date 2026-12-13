@@ -25,10 +25,27 @@ local function default()
 		end
 	end
 	return {
-		version = 2, revision = 0, rank = "E", reputation = 0, coin = 0, spirit = false,
+		version = 3, revision = 0, rank = "E", reputation = 0, coin = 0, spirit = false,
 		completed = {}, trophies = {}, routes = {}, lanterns = {}, hearts = 0, lastMail = 0,
 		swords = { oath = true }, sword = "oath", vest = false, tonics = 0, treats = 0, bond = 0, owned = owned, den = {},
+		materials = {}, forging = "",
 	}
+end
+
+-- The four swords sold before the fifteen-sword ladder, and what each became.
+local RENAMED = { iron = "forged", moonsteel = "steel", lantern = "guild" }
+
+local function migrate(data, savedVersion: number)
+	if savedVersion >= 3 then
+		return
+	end
+	local swords = {}
+	for id, has in data.swords do
+		swords[RENAMED[id] or id] = has
+	end
+	swords.oath = true
+	data.swords = swords
+	data.sword = RENAMED[data.sword] or data.sword
 end
 
 local function copy(t)
@@ -61,7 +78,8 @@ function PlayerData.push(player: Player)
 		completed = data.completed, trophies = data.trophies, routes = data.routes,
 		spiritKind = data.spiritKind, spiritName = data.spiritName, lanterns = data.lanterns,
 		owned = data.owned, den = data.den, saving = entry.canSave,
-		swords = data.swords, sword = data.sword, vest = data.vest, tonics = data.tonics, treats = data.treats, bond = data.bond,
+		materials = data.materials, forging = data.forging, passes = entry.passes, trial = entry.trial,
+		swords = PlayerData.swords(player), sword = data.sword, vest = data.vest, tonics = data.tonics, treats = data.treats, bond = data.bond,
 	})
 	local stats = player:FindFirstChild("leaderstats")
 	if stats then
@@ -71,6 +89,22 @@ function PlayerData.push(player: Player)
 		player:SetAttribute("Rank", data.rank) -- name tags read this
 		coin.Value = data.coin
 	end
+end
+
+-- Swords you forged plus the ones your game passes give you. Pass swords are never written
+-- to the save: Roblox is asked again each time you join.
+function PlayerData.swords(player: Player): { [string]: boolean }
+	local entry = profiles[player]
+	local all = {}
+	if entry then
+		for id, has in entry.data.swords do
+			all[id] = has
+		end
+		for id in entry.passes do
+			all[id] = true
+		end
+	end
+	return all
 end
 
 -- All profile changes go through here so the client and leaderboard stay in step.
@@ -126,6 +160,7 @@ local function setup(player: Player)
 	-- Shift is the dodge key, so it must not also toggle mouse lock.
 	player.DevEnableMouseLock = false
 	local data, canSave = default(), false
+	local savedVersion = 3
 	if store then
 		for attempt = 1, 3 do
 			local ok, result = pcall(function()
@@ -134,6 +169,7 @@ local function setup(player: Player)
 			if ok then
 				canSave = true
 				if result then
+					savedVersion = result.version or 1
 					for key, value in result do
 						data[key] = value
 					end
@@ -154,7 +190,8 @@ local function setup(player: Player)
 	if data.spirit and not data.spiritKind then
 		data.spiritKind, data.spiritName = "fox", "Flicker"
 	end
-	data.version = 2
+	migrate(data, savedVersion)
+	data.version = 3
 
 	local stats = Instance.new("Folder")
 	stats.Name = "leaderstats"
@@ -166,7 +203,7 @@ local function setup(player: Player)
 	coin.Parent = stats
 	stats.Parent = player
 
-	profiles[player] = { data = data, canSave = canSave, dirty = false }
+	profiles[player] = { data = data, canSave = canSave, dirty = false, passes = {}, trial = nil }
 	PlayerData.push(player)
 	if not canSave then
 		Remotes.get("Fx"):FireClient(player, { kind = "toast", text = "Progress will not be saved this session." })

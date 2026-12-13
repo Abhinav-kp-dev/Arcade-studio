@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local DenConfig = require(Shared.Config.Den)
 local ShopConfig = require(Shared.Config.Shop)
+local Swords = require(Shared.Config.Swords)
 local SpiritConfig = require(Shared.Config.Spirits)
 local Layout = require(Shared.Layout)
 local Remotes = require(Shared.Remotes)
@@ -19,6 +20,7 @@ local UI = script.Parent.Parent:WaitForChild("UI")
 local Theme = require(UI.Theme)
 local Icons = require(UI.Icons)
 local AbilityBar = require(UI.AbilityBar)
+local ForgeUI = require(UI.Forge)
 local ActorController = require(script.Parent.ActorController)
 local InputController = require(script.Parent.InputController)
 local EffectsController = require(script.Parent.EffectsController)
@@ -118,7 +120,7 @@ local function window(title: string, subtitle: string, height: number): Scrollin
 
 	text({ Text = title, Font = Theme.Title, TextSize = 30, TextColor3 = Theme.Gold, Position = UDim2.fromOffset(22, 10), Size = UDim2.new(1, -80, 0, 34), TextXAlignment = Left, ZIndex = 12, Parent = frame })
 	text({ Text = subtitle, TextSize = 13, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(23, 44), Size = UDim2.new(1, -80, 0, 18), TextXAlignment = Left, ZIndex = 12, Parent = frame })
-	button({ Text = "✕", BackgroundColor3 = C(130, 60, 70), Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -48, 0, 14), ZIndex = 13, Parent = frame }, close)
+	button({ Text = "X", BackgroundColor3 = C(130, 60, 70), Size = UDim2.fromOffset(34, 34), Position = UDim2.new(1, -48, 0, 14), ZIndex = 13, Parent = frame }, close)
 	make("Frame", { BackgroundColor3 = Theme.Gold, BackgroundTransparency = 0.6, BorderSizePixel = 0, Position = UDim2.fromOffset(22, 68), Size = UDim2.new(1, -44, 0, 1), ZIndex = 12, Parent = frame })
 	return make("ScrollingFrame", {
 		Position = UDim2.fromOffset(16, 78), Size = UDim2.new(1, -28, 1, -90), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 5,
@@ -246,11 +248,12 @@ local function openHelp()
 		{ "Sprint", "V  •  run; the valley is big" },
 		{ "Contracts", "Take one at the board, then walk to its gate out in the region" },
 		{ "Travel", "Relight great lanterns, then travel from the Travel button" },
-		{ "Shops", "Swords, armour, tonics and treats on the north road" },
+		{ "Shops", "The smithy forges swords; Wickrest Goods sells tonics and treats" },
 		{ "Tonic", "H  •  drink to restore half your health" },
 		{ "Your den", "Rest, feed and play with your spirit beside your cottage" },
 		{ "Safety", "Nothing can attack you inside the village" },
-		{ "Practice", "Try your moves on the dummies in the training grounds" },
+		{ "Practice", "Take any sword off the racks in the training grounds and try it on the dummies" },
+		{ "Forging", "Ask Brann for a sword, gather what he names, then forge it at the smithy" },
 		{ "Phones", "Use the round buttons at the bottom right" },
 	}
 	for i, line in lines do
@@ -426,15 +429,18 @@ local function openShop(id: string)
 	if not profile or not shop then
 		return
 	end
+	if id == "smith" then
+		ForgeUI.open(window, row, profile, selectFirst)
+		hud.shopOpen = id
+		return
+	end
 	local list = window(shop.Name, `{shop.Keeper} at your service.  You have {profile.coin} coin.`, 500)
 	for i, itemId in shop.Items do
 		local item = ShopConfig.Items[itemId]
 		local price = if item.Kind == "furniture" then DenConfig.Items[itemId].Price else item.Price
 		local label, action = "Buy", "buy"
 		local extra = ""
-		if item.Kind == "sword" and profile.swords[itemId] then
-			label, action = if profile.sword == itemId then "In hand" else "Equip", if profile.sword == itemId then "" else "equip"
-		elseif (item.Kind == "armor" and profile.vest) or (item.Kind == "furniture" and profile.owned[itemId]) then
+		if (item.Kind == "armor" and profile.vest) or (item.Kind == "furniture" and profile.owned[itemId]) then
 			label, action = "Owned", ""
 		elseif item.Kind == "stack" then
 			extra = `   (you have {profile[item.Field] or 0})`
@@ -508,7 +514,9 @@ local function buildColumn()
 	back.Visible = false
 	hud.progressBack, hud.progress = back, progress
 
-	hud.party = make("Frame", { Size = UDim2.fromOffset(210, 180), BackgroundTransparency = 1, LayoutOrder = 4, Parent = column }, {
+	ForgeUI.tracker(column, 4)
+
+	hud.party = make("Frame", { Size = UDim2.fromOffset(210, 180), BackgroundTransparency = 1, LayoutOrder = 5, Parent = column }, {
 		make("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	hud.frames = {}
@@ -655,6 +663,7 @@ local function build()
 	buildBottom()
 	hud.goalMark = waypoint("◆", Theme.Gold)
 	hud.socketMark = waypoint("◎", C(255, 170, 80))
+	hud.forgeMark = waypoint("⚒", C(176, 222, 255))
 	titleCard()
 end
 
@@ -735,6 +744,9 @@ local function update()
 	local distance = placeWaypoint(hud.goalMark, root, marker)
 	hud.distance.Text = if distance and distance > 10 then `◆ {math.floor(distance)} m away` else ""
 
+	local forging = if profile and root and not mission.active and player:GetAttribute("Area") == "town" then ForgeUI.target(profile, root) else nil
+	placeWaypoint(hud.forgeMark, root, forging)
+
 	-- Point at the button the step is asking for.
 	AbilityBar.hint(if socket and root and (root.Position - socket).Magnitude < 22 then "spirit" else nil)
 end
@@ -768,6 +780,7 @@ function UIController.start()
 		hud.coin.Text = tostring(data.coin)
 		InputController.tonics = data.tonics or 0
 		AbilityBar.count("tonic", InputController.tonics)
+		ForgeUI.update(data)
 		if hud.denOpen and modal then
 			openDen()
 		elseif hud.shopOpen and modal then
@@ -819,6 +832,13 @@ function UIController.start()
 			fade()
 		end
 	end)
+
+	EffectsController.onGathered = ForgeUI.emptied
+	EffectsController.onForged = function(id: string)
+		local info = Swords.get(id)
+		UIController.banner(info.name)
+		UIController.toast(`{info.name} is yours. {info.powerText}`)
+	end
 
 	RunService.RenderStepped:Connect(update)
 end

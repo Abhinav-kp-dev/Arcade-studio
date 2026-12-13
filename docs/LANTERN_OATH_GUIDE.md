@@ -83,6 +83,10 @@ Scale enemy health and threats by party size at mission start. Start with 1.0×,
 
 ## Robux shop — visible identity and creative options
 
+> **Changed 13 December 2026:** the ten Elemental and Legendary swords can also be bought with
+> Robux as a shortcut past forging (see [SWORDS.md](SWORDS.md)). Each can still be earned by
+> playing. The rest of this section, including "no stat boosts", predates that.
+
 Give rank the visible prestige of guild badges, trophy displays and proof of completed expeditions. Sell visual flair that fits those achievements. A player can buy the look of a powerful sword technique, while the hitbox, cooldown, damage and stagger stay identical. Every paid item in this table is a direct purchase with a preview and a clear description. Robux prices below are illustrative hypotheses for a future beta.
 
 | Offer | Example price to test | Why players might choose it | Where players see it |

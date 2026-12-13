@@ -127,6 +127,7 @@ local function buildTown(parent: Instance)
 	World.PartyPrompt, World.RollOfHonour = out.PartyPrompt, out.RollOfHonour
 	World.ShopPrompts = out.ShopPrompts
 	World.Dummies = out.Dummies
+	World.SwordRacks = out.SwordRacks
 end
 
 -- Takes a free slot and builds that contract's private area.
