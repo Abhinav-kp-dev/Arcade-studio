@@ -5,7 +5,10 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Rigs = require(script.Parent.Parent.Visuals.Rigs)
+local Pets = require(script.Parent.Parent.Visuals.Pets)
+local Monsters = require(script.Parent.Parent.Visuals.Monsters)
 local Assets = require(ReplicatedStorage:WaitForChild("Shared").Config.Assets)
+local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 
 local ActorController = {}
 
@@ -29,12 +32,12 @@ function ActorController.nearest(position: Vector3, range: number): BasePart?
 	return best
 end
 
--- The boss near you; other squads' wardens are far away in their own arenas.
+-- The boss near you; other squads' bosses are far away in their own arenas.
 function ActorController.boss(): BasePart?
 	local character = game:GetService("Players").LocalPlayer.Character
 	local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
-	for root, data in actors do
-		if data.kind == "orin" and hrp and (root.Position - hrp.Position).Magnitude < 220 then
+	for root in actors do
+		if root:GetAttribute("Boss") and hrp and (root.Position - hrp.Position).Magnitude < 220 then
 			return root
 		end
 	end
@@ -98,7 +101,7 @@ local function add(root: Instance)
 	local rig = Rigs.build(kind, style, visuals)
 	local data: any = {
 		kind = kind, style = style, rig = rig, smooth = root.CFrame, seed = math.random() * 10,
-		enemy = kind == "husk" or kind == "blot" or kind == "orin" or kind == "dummy", telegraphs = {}, hitAt = root:GetAttribute("HitAt"),
+		enemy = Balance.Enemies[kind] ~= nil or kind == "dummy", boss = root:GetAttribute("Boss") == true, telegraphs = {}, hitAt = root:GetAttribute("HitAt"),
 		lastState = "", speed = 0, walk = 0, stride = 0, turn = 0, greet = 0, joints = {},
 	}
 	actors[root] = data
@@ -121,9 +124,9 @@ local function add(root: Instance)
 		data.billboard.Size = UDim2.fromScale(3.4, 0.7)
 		data.billboard.MaxDistance = 45
 	elseif kind == "npc" then
-		data.billboard = billboard(root, if style == "fox" then 2.4 else 6.2, name, Color3.fromRGB(255, 226, 160), false)
-	elseif kind == "husk" or kind == "blot" then
-		data.billboard, data.fill = billboard(root, 7, name, Color3.fromRGB(255, 190, 190), true)
+		data.billboard = billboard(root, 6.2, name, Color3.fromRGB(255, 226, 160), false)
+	elseif data.enemy and not data.boss and kind ~= "dummy" then
+		data.billboard, data.fill = billboard(root, Monsters.barHeight[kind] or 7, name, Color3.fromRGB(255, 190, 190), true)
 	end
 end
 
@@ -180,7 +183,17 @@ local function drawTelegraph(data, root: BasePart, progress: number)
 	local dir: Vector3 = root:GetAttribute("Dir")
 	local a: number, b: number = root:GetAttribute("ShapeA"), root:GetAttribute("ShapeB")
 	local grow = math.max(progress, 0.05)
-	if shape == "circle" then
+	if shape == "spots" then
+		local flat = A(0, 0, math.pi / 2)
+		for i = 1, math.floor(b) do
+			local spot: Vector3? = root:GetAttribute("Spot" .. i)
+			if spot then
+				local at = CFrame.new(spot + Vector3.new(0, 0.22, 0)) * flat
+				slab(data, i * 2 - 1, Vector3.new(0.1, a * 2, a * 2), at, 0.8, Enum.PartType.Cylinder)
+				slab(data, i * 2, Vector3.new(0.14, a * 2 * grow, a * 2 * grow), at, 0.5, Enum.PartType.Cylinder)
+			end
+		end
+	elseif shape == "circle" then
 		local flat = A(0, 0, math.pi / 2)
 		slab(data, 1, Vector3.new(0.1, a * 2, a * 2), CFrame.new(origin) * flat, 0.8, Enum.PartType.Cylinder)
 		slab(data, 2, Vector3.new(0.14, a * 2 * grow, a * 2 * grow), CFrame.new(origin) * flat, 0.5, Enum.PartType.Cylinder)
@@ -214,28 +227,10 @@ local function poseFor(data, state: string, pose: string?, t: number, progress: 
 		local since2 = data.hitSince or 9
 		local wobble = math.max(0, 1 - since2 * 1.6)
 		angles.body = A(sin(since2 * 22) * wobble * 0.28, 0, sin(since2 * 17) * wobble * 0.16)
-	elseif kind == "spirit" or data.style == "fox" then
-		angles.head = A(sin(t * 1.7) * 0.07 * (1 - walk), sin(t * 0.9) * 0.35 * (1 - walk), 0)
-		if data.style == "owl" then
-			offset = CFrame.new(0, sin(t * 2.4 + data.seed) * 0.3, 0) * A(-0.3 * walk, 0, clamp(data.turn * 0.12, -0.5, 0.5))
-			local flap = sin(t * (7 + walk * 8)) * (0.4 + walk * 0.45)
-			angles.wingL = A(0, 0, -flap)
-			angles.wingR = A(0, 0, flap)
-		elseif data.style == "hare" then
-			-- A hop: nose up on the way off the ground, down coming in.
-			local hop = math.abs(sin(stride * 0.8)) * walk
-			local tip = cos(stride * 0.8) * (if sin(stride * 0.8) >= 0 then 1 else -1)
-			offset = CFrame.new(0, hop * 1.2 + sin(t * 2.2) * 0.02 * (1 - walk), 0) * A(tip * 0.28 * walk, 0, 0)
-			angles.ears = A(walk * 0.7 + sin(t * 1.3) * 0.1 * (1 - walk), 0, sin(t * 2.1) * 0.06)
-			angles.tail = A(0, sin(t * 5) * 0.2, 0)
-		else
-			-- A trot: two small bounces to a stride, the head held steady against them.
-			local bounce = math.abs(sin(stride)) * walk
-			offset = CFrame.new(0, bounce * 0.3 + sin(t * 2.2) * 0.015 * (1 - walk), 0) * A(sin(stride * 2) * 0.09 * walk, 0, sin(stride) * 0.05 * walk)
-			angles.head = A(sin(t * 1.7) * 0.07 * (1 - walk) - sin(stride * 2) * 0.07 * walk, sin(t * 0.9) * 0.35 * (1 - walk), 0)
-			angles.tail = A(0.45 + sin(t * 2.5) * 0.12 - walk * 0.3, sin(t * 3 + stride * walk) * (0.3 + walk * 0.25), 0)
-			angles.tail2 = A(0.3, sin(t * 3 - 1 + stride * walk) * 0.4, 0)
-		end
+	elseif kind == "spirit" then
+		return Pets.pose(data.style, { t = t, seed = data.seed, walk = walk, stride = stride, turn = data.turn })
+	elseif kind == "bellbat" or kind == "wisp" or kind == "jarcrab" or kind == "sporeling" or kind == "rootling" or kind == "stag" then
+		return Monsters.pose(kind, { t = t, seed = data.seed, walk = walk, stride = stride }, state, pose, progress, since)
 	elseif kind == "npc" then
 		angles.torso = A(breathe, 0, 0)
 		angles.head = A(0, sin(t * 0.6 + data.seed) * 0.35, 0)
@@ -252,7 +247,7 @@ local function poseFor(data, state: string, pose: string?, t: number, progress: 
 			offset = CFrame.new(0, -1.4, 0) * A(0, 0, sin(t * 14) * 0.2)
 		end
 	else
-		local heavy = kind == "orin"
+		local heavy = kind == "orin" or kind == "bellkeeper" or kind == "archivist"
 		local rest = if heavy then 0 else -0.25
 		local gait = sin(stride * (if heavy then 0.55 else 1)) * walk
 		angles.torso = A(rest - 0.12 * walk + breathe, gait * 0.12, 0)
@@ -276,6 +271,11 @@ local function poseFor(data, state: string, pose: string?, t: number, progress: 
 				angles.armL = A(2.6 * e, 0, -0.5 * e)
 				angles.legL = A(0.5 * e, 0, -0.2 * e)
 				angles.legR = A(-0.5 * e, 0, 0.2 * e)
+			elseif pose == "charge" then
+				angles.torso = A(-0.55 * e + shake, 0, 0)
+				angles.armR = A(-0.8 * e, 0, 0.4 * e)
+				angles.armL = A(-0.8 * e, 0, -0.4 * e)
+				angles.head = A(0.35 * e, 0, 0)
 			elseif pose == "cast" then
 				angles.armR = A(2 * e, 0, 0.6 * e)
 				angles.armL = A(2 * e, 0, -0.6 * e)
@@ -287,7 +287,11 @@ local function poseFor(data, state: string, pose: string?, t: number, progress: 
 			end
 		elseif state == "recover" then
 			local e = clamp(1 - (since - 0.35) * 1.6, 0, 1) -- hold the follow-through, then rise
-			if pose == "sweep" then
+			if pose == "charge" then
+				angles.torso = A(-0.8 * e, 0, 0)
+				angles.armR = A(1.6 * e, 0, 0.2)
+				angles.armL = A(1.6 * e, 0, -0.2)
+			elseif pose == "sweep" then
 				angles.torso = A(rest, 1.1 * e, 0)
 				angles.armR = A(1.45 * e, 1.0 * e, 0)
 			else
@@ -312,6 +316,13 @@ local function poseFor(data, state: string, pose: string?, t: number, progress: 
 		elseif state == "dead" then
 			local e = clamp(since / 0.6, 0, 1)
 			offset = CFrame.new(0, -e * 1.2, e * 2) * A(e * 1.4, 0, 0)
+		end
+		if kind == "archivist" then
+			-- The tail sways, and whips round with a sweep.
+			local whip = if pose == "sweep" and state == "windup" then -clamp(progress * 1.4, 0, 1) elseif pose == "sweep" and state == "recover" then clamp(1 - (since - 0.3) * 1.8, 0, 1) * 1.3 else 0
+			angles.tail = A(0, sin(t * 1.4) * 0.25 + whip, 0)
+			angles.tail2 = A(0, sin(t * 1.4 - 1) * 0.3 + whip * 0.8, 0)
+			angles.tail3 = A(0, 0, sin(t * 1.8) * 0.15)
 		end
 	end
 	return offset, angles
@@ -388,10 +399,10 @@ function ActorController.start()
 			if state ~= data.lastState then
 				data.lastState = state
 				if state == "windup" then
-					playAt(root, Assets.Growl, if data.kind == "orin" then 0.7 else 1.5, if data.kind == "orin" then 1 else 0.35)
+					playAt(root, Assets.Growl, if data.boss then 0.7 else 1.5, if data.boss then 1 else 0.35)
 				elseif state == "staggered" then
 					playAt(root, Assets.Bell, 0.8, 0.8)
-				elseif state == "recover" and data.kind == "orin" then
+				elseif state == "recover" and data.boss then
 					playAt(root, Assets.Rumble, 1.6, 0.6)
 				end
 			end

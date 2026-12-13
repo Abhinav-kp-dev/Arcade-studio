@@ -1,14 +1,19 @@
 # Lantern Oath
 
-Chapter 1, *The Last Lantern*: three contracts, the Warden Orin boss, E and D ranks, the Flicker
-spirit, a den, parties and saving. All models, animation, effects and UI are built by the scripts
-from parts, so everything is in this repo. See `docs/TESTING.md` for what has been tested.
+Chapter 1, *The Last Lantern*: three contracts, the Warden Orin boss, three dungeons, ranks E to B,
+lands that open as your rank rises, five spirit pets, a den, parties and saving. The models,
+animation, effects and UI are built by the scripts, so everything is in this repo (the forest tree
+meshes are uploaded from `tools/trees`). See `docs/TESTING.md` for what has been tested.
 
 | Want to change | File |
 |---|---|
 | Creature and character models, animation | `src/client/Visuals/Rigs.luau`, `src/client/Controllers/ActorController.luau` |
+| Dungeon monsters and bosses; the five pets | `src/client/Visuals/Monsters.luau`, `src/client/Visuals/Pets.luau` |
+| Ranks, what each needs, and which lands stay warded ([docs/DUNGEONS.md](docs/DUNGEONS.md)) | `src/shared/Config/Ranks.luau` |
+| Dungeon rewards and words; monster health, damage and attacks | `src/shared/Config/Contracts.luau`, `src/shared/Config/Balance.luau` |
+| Dungeon rooms; their doors out in the world | `src/server/World/Dungeons.luau`, `src/server/World/Landmarks.luau` |
 | Town | `src/server/World/Town.luau` |
-| The four regions around town | `src/server/World/Valley.luau` |
+| The regions around town, north heights and drowned south | `src/server/World/Valley.luau` |
 | Player cottages and furniture | `src/server/World/Plots.luau` |
 | The cottage itself (every plot gets the same one) | `src/server/World/Cottage.luau` |
 | The two training grounds | `src/server/World/Training.luau` |

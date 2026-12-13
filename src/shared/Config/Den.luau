@@ -12,9 +12,13 @@ return {
 		moonwell = { Name = "Moonwell bowl", Price = 90 },
 	},
 	Order = { "rug", "table", "lamp", "plant", "bedroll", "bookshelf", "banner", "moonwell" },
+	TrophyOrder = { "lantern", "sign", "seal", "bellcharm", "tidelantern", "heartleaf" },
 	Trophies = {
 		lantern = { Name = "The worn lantern", Lore = "Nera: A child's lantern, and it still remembers the way home. Someone made it to walk a road that our maps say never existed." },
 		sign = { Name = "The erased sign", Lore = "Nera: That is our own guild seal under the scratches. Roads do not erase themselves. Someone in the Council ordered this." },
+		bellcharm = { Name = "Bellkeeper's charm", Lore = "Nera: A silver bell with no clapper. It rings only for names nobody has said in years." },
+		tidelantern = { Name = "Tide lantern", Lore = "Nera: Nine lamps, nine signatures. The Council knew exactly what would go dark." },
+		heartleaf = { Name = "Heartleaf pendant", Lore = "Nera: The oldest tree gave you this. No guild rank says as much." },
 		seal = { Name = "Warden's oath seal", Lore = "Nera: Orin held that crossing because he was told to, until the lanterns worked again. Three settlements are past it. One of them is asking for us." },
 	},
 }

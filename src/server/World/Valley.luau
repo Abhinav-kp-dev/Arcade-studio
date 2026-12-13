@@ -40,10 +40,26 @@ local function clearSpot(x: number, z: number): boolean
 	if x > Layout.FarShoreMin.X - 12 and x < Layout.FarShoreMax.X + 12 and z > Layout.FarShoreMin.Z - 12 and z < Layout.FarShoreMax.Z + 12 then
 		return false
 	end
-	-- the ramp up to the terrace and its edges
-	local t = Layout.Terrace
-	if math.abs(x) < t.maxX + 8 and z < t.rampSouth + 8 and z > t.south - 8 then
+	-- the ramps up to the terrace and the Heights, and their edges
+	for _, t in { Layout.Terrace, Layout.Heights } do
+		if math.abs(x) < t.maxX + 8 and z < t.rampSouth + 8 and z > t.south - 8 then
+			return false
+		end
+	end
+	-- the dungeon doors and the ways to them
+	if (math.abs(x) < 46 and z < -900 and z > -1040) -- the crypt steps
+		or (math.abs(x) < 54 and z > 920 and z < 1030) -- the archive landing
+		or (x < -628 and z > -262 and z < -122) -- the rootvault grove
+		or (math.abs(x + 640) < 10 and z > -192 and z < 0) then
 		return false
+	end
+	local walk = Layout.Boardwalk
+	for i = 1, #walk - 1 do
+		local a, b = Vector2.new(walk[i][1], walk[i][2]), Vector2.new(walk[i + 1][1], walk[i + 1][2])
+		local k = math.clamp((Vector2.new(x, z) - a):Dot(b - a) / (b - a):Dot(b - a), 0, 1)
+		if (Vector2.new(x, z) - a:Lerp(b, k)).Magnitude < 12 then
+			return false
+		end
 	end
 	for _, camp in Layout.Camps do
 		if math.abs(x - camp[1]) < 20 and math.abs(z - camp[2]) < 20 then
@@ -73,14 +89,8 @@ local function clearSpot(x: number, z: number): boolean
 	return true
 end
 
--- Ground height at a point (the northern terrace is raised).
-local function heightAt(x: number, z: number): number
-	local t = Layout.Terrace
-	if math.abs(x) <= t.maxX and z <= t.south then
-		return t.height
-	end
-	return 0
-end
+-- Ground height at a point (the northern terrace and the Heights are raised).
+local heightAt = Layout.heightAt
 
 -- Things already planted, in 40-stud cells, so trunks and crowns never pile into each other.
 local planted: { [string]: { { number } } } = {}
@@ -160,12 +170,19 @@ local function terrain(rng: Random)
 	local lo, hi = Layout.ValleyMin, Layout.ValleyMax
 	Ground.tiles(lo.X, hi.X, H, lo.Z, hi.Z)
 
-	-- Mountains all round
-	for i = 1, 46 do
-		local a = i / 46 * math.pi * 2 + rng:NextNumber(-0.05, 0.05)
-		local position = Vector3.new(math.cos(a) * rng:NextNumber(830, 880), H - 24, math.sin(a) * rng:NextNumber(770, 820))
-		Ground.mountain(position, rng:NextNumber(62, 100), rng)
+	-- Mountains all round, just beyond each edge
+	local function ridge(x0: number, z0: number, x1: number, z1: number, out: Vector3)
+		local count = math.ceil((Vector2.new(x1 - x0, z1 - z0)).Magnitude / 110)
+		for i = 0, count - 1 do
+			local k = (i + rng:NextNumber(-0.2, 0.2)) / count
+			local position = Vector3.new(x0 + (x1 - x0) * k, H - 24, z0 + (z1 - z0) * k) + out * rng:NextNumber(70, 120)
+			Ground.mountain(position, rng:NextNumber(62, 100), rng)
+		end
 	end
+	ridge(lo.X, lo.Z, hi.X, lo.Z, -Vector3.zAxis)
+	ridge(hi.X, lo.Z, hi.X, hi.Z, Vector3.xAxis)
+	ridge(hi.X, hi.Z, lo.X, hi.Z, Vector3.zAxis)
+	ridge(lo.X, hi.Z, lo.X, lo.Z, -Vector3.xAxis)
 
 	-- Leaf-littered floor under the deep woods, with bare earth showing through
 	Ground.surface(-744, -212, H, -268, 268, MAT.LeafyGrass)
@@ -194,6 +211,15 @@ local function terrain(rng: Random)
 	Ground.fill(-t.maxX, t.maxX, H - 4, H + t.height - 2, lo.Z, t.south, MAT.Rock)
 	Ground.fill(-t.maxX, t.maxX, H + t.height - 6, H + t.height - 2, lo.Z, t.south, MAT.Grass)
 	Ground.ramp(-t.maxX, t.maxX, H, H + t.height, t.rampSouth, t.south, MAT.Grass)
+	-- and Bellkeeper's Heights above it
+	local u = Layout.Heights
+	Ground.fill(-u.maxX, u.maxX, H + t.height - 4, H + u.height - 2, lo.Z, u.south, MAT.Rock)
+	Ground.fill(-u.maxX, u.maxX, H + u.height - 6, H + u.height - 2, lo.Z, u.south, MAT.Grass)
+	Ground.ramp(-u.maxX, u.maxX, H + t.height, H + u.height, u.rampSouth, u.south, MAT.Grass)
+	for _ = 1, 40 do
+		local x, z = rng:NextInteger(-52, 44) * 4, rng:NextInteger(-266, -212) * 4
+		Ground.surface(x, x + rng:NextInteger(3, 8) * 4, H + u.height, z, z + rng:NextInteger(3, 8) * 4, MAT.Rock)
+	end
 
 	-- A shallow stream through Rainwood, and marsh pools: wade, do not swim.
 	local function shallow(x0, x1, z0, z1)
@@ -212,6 +238,22 @@ local function terrain(rng: Random)
 		end
 	end
 
+	-- The drowned lands in the far south: shallow water all over, deepest round the archive
+	Ground.surface(-720, 500, H, 724, 1096, MAT.Mud)
+	shallow(-196, 148, 740, 1064)
+	for _ = 1, 90 do
+		local x, z = rng:NextInteger(-150, 108) * 4, rng:NextInteger(182, 262) * 4
+		local w, d = rng:NextInteger(5, 12) * 4, rng:NextInteger(5, 12) * 4
+		shallow(x, math.min(x + w, 500), z, math.min(z + d, 1096))
+	end
+	-- grass islands standing out of the water
+	for _ = 1, 26 do
+		local x, z = rng:NextInteger(-46, 34) * 4, rng:NextInteger(188, 228) * 4
+		if clearSpot(x, z) and clearSpot(x + 16, z + 16) then
+			Ground.fill(x, x + rng:NextInteger(3, 6) * 4, H - 4, H - 2, z, z + rng:NextInteger(3, 6) * 4, MAT.Grass)
+		end
+	end
+
 	-- The ravine before the Far Shore
 	local r0, r1 = Layout.Ravine[1], Layout.Ravine[2]
 	Ground.clear(r0, r1, H - 36, H + 40, lo.Z, hi.Z)
@@ -221,7 +263,9 @@ local function terrain(rng: Random)
 	Ground.surface(-636, 516, H, -8, 8, MAT.Ground)
 	Ground.surface(8, 516, H, -68, -60, MAT.Ground)
 	Ground.surface(-8, 8, H, t.rampSouth, 0, MAT.Ground)
-	Ground.surface(-8, 8, H + t.height, lo.Z + 80, t.south, MAT.Ground)
+	Ground.surface(-8, 8, H + t.height, u.rampSouth, t.south, MAT.Ground)
+	Ground.ramp(-8, 8, H + t.height, H + u.height, u.rampSouth, u.south, MAT.Ground)
+	Ground.surface(-8, 8, H + u.height, -932, u.south, MAT.Ground)
 	Ground.surface(-48, -40, H, 0, 580, MAT.Ground)
 	Ground.surface(580, 660, H, -68, -60, MAT.Ground)
 end
@@ -447,6 +491,46 @@ local function marsh(root: Instance, rng: Random)
 	drifters(folder, rng, -380, 360, 190, 640, 26, C(220, 255, 150), 0.3)
 end
 
+-- Bellkeeper's Heights: bare crags, thin woods and old bell posts.
+local function heights(root: Instance, rng: Random)
+	local folder = group(root, "Heights")
+	for _, z in { -790, -840, -890 } do
+		Scenery.lantern(folder, at(12, heightAt(12, z), z), true)
+		claim(12, z, 4)
+	end
+	-- old posts that once carried bells along the road
+	for _, v in { { -70, -826 }, { 76, -876 }, { -120, -940 }, { 130, -960 }, { -60, -720 }, { 64, -690 } } do
+		local pos = at(v[1], heightAt(v[1], v[2]), v[2])
+		for _, x in { -3, 3 } do
+			Kit.pillar(folder, pos + Vector3.new(x, 4, 0), 8, 0.8, DARK, Enum.Material.Wood)
+		end
+		Kit.part(folder, { size = Vector3.new(8, 0.7, 0.7), pos = pos + Vector3.new(0, 8, 0), color = DARK, mat = MAT.Wood })
+		Kit.pillar(folder, pos + Vector3.new(0, 6.4, 0), 2, 2, C(168, 118, 58), MAT.Metal).CanCollide = false
+		claim(v[1], v[2], 6)
+	end
+	forest(folder, rng, -520, 500, -1084, -752, 90, 24, 0.55, 0.8)
+	saplings(folder, rng, -520, 500, -1084, -752, 70)
+	undergrowth(folder, rng, -480, 480, -1060, -756, 14, 40, 110, 30)
+	drifters(folder, rng, -200, 200, -1000, -760, 14, C(200, 150, 255), 0.3)
+end
+
+local function drowned(root: Instance, rng: Random)
+	local folder = group(root, "Drowned")
+	-- willows leaning out over the water
+	scatter(rng, -560, 480, 730, 1080, 45, 12, function(pos)
+		local lean = rng:NextNumber(-0.2, 0.2)
+		Kit.part(folder, { size = Vector3.new(1.8, 10, 1.8), cf = CFrame.new(pos + Vector3.new(0, 4.6, 0)) * CFrame.Angles(0, 0, lean), color = C(92, 74, 58), mat = MAT.Wood })
+		local top = pos + Vector3.new(-math.sin(lean) * 10, 10.6, 0)
+		local green = C(84 + rng:NextInteger(0, 24), 136, 96)
+		for _, o in { Vector3.new(0, 0, 0), Vector3.new(3, -1.4, 1), Vector3.new(-3, -1.6, -1), Vector3.new(0.5, -1.8, 3), Vector3.new(-0.5, -1.2, -3) } do
+			local leaves = Kit.part(folder, { shape = Enum.PartType.Ball, size = Vector3.one * rng:NextNumber(4.5, 6.5), pos = top + o, color = green, mat = MAT.Grass, collide = false })
+			leaves:AddTag("Foliage")
+		end
+	end)
+	undergrowth(folder, rng, -520, 460, 730, 1080, 20, 50, 20, 20)
+	drifters(folder, rng, -360, 340, 730, 1070, 24, C(120, 240, 230), 0.32)
+end
+
 -- Woods in the corners between the regions, so nowhere feels like an empty field.
 local function corners(root: Instance, rng: Random)
 	local folder = group(root, "Woods")
@@ -456,7 +540,7 @@ local function corners(root: Instance, rng: Random)
 		saplings(folder, rng, box[1], box[2], box[3], box[4], math.floor(area / 2000))
 		ferns(folder, rng, box[1], box[2], box[3], box[4], math.floor(area / 1500))
 	end
-	forest(folder, rng, 604, 740, -640, 640, 90, 19, 0.7, 1)
+	forest(folder, rng, 604, 740, -1060, 1060, 130, 19, 0.7, 1)
 end
 
 ---------------------------------------------------------------- landmarks
@@ -525,6 +609,8 @@ function Valley.build(parent: Instance): { [string]: Model }
 	gorge(parent, rng)
 	marsh(parent, rng)
 	corners(parent, rng)
+	heights(parent, rng)
+	drowned(parent, rng)
 	signposts(parent)
 	walls(parent)
 	local lanterns = {}

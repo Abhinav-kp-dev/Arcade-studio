@@ -35,19 +35,27 @@ local Layout = {
 	TownMin = at(-200, 0, -160),
 	TownMax = at(200, 0, 160),
 
-	ValleyMin = at(-760, 0, -700),
-	ValleyMax = at(760, 0, 700),
+	ValleyMin = at(-760, 0, -1100),
+	ValleyMax = at(760, 0, 1100),
 	-- The ravine cutting the Far Shore off from the rest of the valley.
 	Ravine = { 520, 580 },
 	-- The raised northern terrace and the ramp up to it.
 	Terrace = { height = 12, maxX = 260, south = -420, rampSouth = -372 },
+	-- A second step above it: Bellkeeper's Heights, where the crypt is.
+	Heights = { height = 26, maxX = 220, south = -820, rampSouth = -756 },
 
 	-- Where each story contract begins: walk into the gate out in its region.
 	Gates = {
 		rain = { position = at(-620, 0, 0), facing = Vector3.new(1, 0, 0), label = "Rain Trail" },
 		marker = { position = at(0, 12, -600), facing = Vector3.new(0, 0, 1), label = "Marker Road" },
 		warden = { position = at(480, 0, 0), facing = Vector3.new(-1, 0, 0), label = "Old Bridge Trial" },
+		-- Dungeon doors, out in their own lands.
+		crypt = { position = at(0, 32, -962), facing = Vector3.new(0, 0, 1), label = "Bellkeeper's Crypt" },
+		archive = { position = at(0, 1.2, 962), facing = Vector3.new(0, 0, -1), label = "Drowned Lantern Archive" },
+		rootvault = { position = at(-700, 0, -192), facing = Vector3.new(1, 0, 0), label = "Rainwood Rootvault" },
 	},
+	-- The boardwalk from the south road out to the Drowned Archive.
+	Boardwalk = { { -44, 576 }, { -44, 690 }, { -8, 736 }, { -74, 792 }, { -52, 850 }, { 0, 884 }, { 0, 930 } },
 
 	-- The restored bridge to the far shore, visible and walkable once a player has unlocked it.
 	-- Overlaps both banks, so there is no seam to catch a foot on.
@@ -85,6 +93,23 @@ local Layout = {
 	},
 }
 
+-- The three dungeons share one floor plan, running +X: a first hall, a broken way the spirit
+-- raises, a second hall, then the boss and its chest. LOCAL coordinates, like the arenas above.
+for _, name in { "Crypt", "Archive", "Rootvault" } do
+	(Layout :: any)[name] = {
+		Arrive = at(0, 0, 0),
+		Hall = at(38, 0, 0),
+		Socket = at(62, 0, 0),
+		Second = at(130, 0, 0),
+		BossDoor = at(160, 0, 0),
+		Boss = at(204, 0, 0),
+		Chest = at(234, 0, 0),
+		HallBounds = { 14, 68, -24, 24 },
+		SecondBounds = { 108, 154, -24, 24 },
+		BossBounds = { 166, 240, -34, 34 },
+	}
+end
+
 -- The twelve player cottages: {x, z, facing}. `facing` says which side of its road a plot is on.
 Layout.Plots = {
 	{ -146, 46, "north" }, { -104, 46, "north" }, { -62, 46, "north" },
@@ -104,12 +129,14 @@ function Layout.plotCFrame(plot: { any }): CFrame
 end
 
 -- Each region's great lantern. Relight one and you can travel to it from anywhere.
-Layout.LanternOrder = { "rain", "marker", "warden", "marsh" }
+Layout.LanternOrder = { "rain", "marker", "heights", "warden", "marsh", "waters" }
 Layout.Lanterns = {
 	rain = { position = at(-470, 0, -36), name = "Rainwood lantern", region = "Rainwood" },
 	marker = { position = at(-34, 12, -500), name = "Highland lantern", region = "Marker Highlands" },
 	warden = { position = at(390, 0, 38), name = "Gorge lantern", region = "Old Bridge Gorge" },
 	marsh = { position = at(-56, 0, 400), name = "Marsh lantern", region = "Lantern Marsh" },
+	heights = { position = at(-42, 26, -868), name = "Belfry lantern", region = "Bellkeeper's Heights" },
+	waters = { position = at(46, 0, 776), name = "Archive lantern", region = "Drowned Archive" },
 }
 
 -- Where a new recruit's lost spirit may be hiding, out in Rainwood.
@@ -141,7 +168,10 @@ Layout.Camps = {
 	{ -84, -250, 0, { "husk" } }, { 96, -310, 0, { "husk", "husk" } }, { -130, -520, 12, { "blot" } },
 	{ 130, -480, 12, { "husk", "blot" } }, { 70, -640, 12, { "blot", "blot" } },
 	{ 250, 80, 0, { "husk" } }, { 310, -130, 0, { "husk", "husk" } }, { 430, 150, 0, { "blot", "husk" } }, { 390, -230, 0, { "blot" } },
-	{ 90, 260, 0, { "blot" } }, { -130, 300, 0, { "husk" } }, { 150, 470, 0, { "blot", "husk" } }, { -70, 580, 0, { "blot", "blot" } },
+	{ 90, 260, 0, { "blot" } }, { -130, 300, 0, { "husk" } }, { 150, 470, 0, { "blot", "husk" } }, { -170, 580, 0, { "blot", "blot" } },
+	-- the new lands
+	{ -130, -880, 26, { "stoneling", "bellbat" } }, { 130, -900, 26, { "bellbat", "bellbat" } }, { 90, -780, 16, { "stoneling" } },
+	{ -180, 800, 0, { "wisp", "jarcrab" } }, { 150, 860, 0, { "jarcrab" } }, { -140, 990, 0, { "wisp", "wisp" } },
 }
 
 -- Things to gather: {x, z, height, kind}. "herb" is a moonleaf, "letter" a lost letter, and
@@ -161,16 +191,35 @@ Layout.Gather = {
 	{ -196, -484, 12, "crystal" }, { -104, -640, 12, "crystal" }, { 176, -574, 12, "crystal" }, { -84, -548, 12, "crystal" }, { 104, -468, 12, "crystal" },
 	-- ember stone: the Old Bridge Gorge
 	{ 246, -74, 0, "ember" }, { 310, 166, 0, "ember" }, { 424, -130, 0, "ember" }, { 466, 232, 0, "ember" }, { 302, -198, 0, "ember" },
+	-- the new lands
+	{ -170, -850, 26, "crystal" }, { 170, -960, 26, "crystal" }, { -60, -840, 26, "iron" }, { 200, -860, 26, "herb" },
+	{ -240, 830, 0, "shell" }, { 230, 940, 0, "shell" }, { -90, 1030, 0, "shell" }, { 120, 790, 0, "herb" }, { -300, 960, 0, "letter" },
 	-- tide shell: Lantern Marsh
 	{ 54, 224, 0, "shell" }, { -186, 250, 0, "shell" }, { -104, 448, 0, "shell" }, { 76, 548, 0, "shell" }, { 168, 374, 0, "shell" },
 }
 
+-- How high the ground stands above H at a point of the valley.
+function Layout.heightAt(x: number, z: number): number
+	for _, step in { Layout.Heights, Layout.Terrace } do
+		if math.abs(x) <= step.maxX and z <= step.south then
+			return step.height
+		end
+	end
+	return 0
+end
+
 -- The name of the part of the valley a position is in.
 function Layout.regionAt(position: Vector3): string
 	local x, z = position.X, position.Z
-	if math.abs(x) > 900 or math.abs(z) > 900 then
+	if math.abs(x) > 900 or z >= 2000 then
 		return "" -- inside a set piece
-	elseif x >= Layout.Ravine[2] then
+	elseif z < -740 then
+		return "Bellkeeper's Heights"
+	elseif z > 720 then
+		return "Drowned Archive"
+	elseif x < -628 and z > -256 and z < -128 then
+		return "Rootvault Grove"
+	elseif x >= Layout.Ravine[2] and math.abs(z) < 300 then
 		return "Far Shore"
 	elseif math.abs(x) <= Layout.TownMax.X + 10 and math.abs(z) <= Layout.TownMax.Z + 10 then
 		return "Wickrest"
@@ -186,7 +235,7 @@ function Layout.regionAt(position: Vector3): string
 	return "Wickrest"
 end
 
-Layout.ArenaKinds = { "rain", "marker", "warden" }
+Layout.ArenaKinds = { "rain", "marker", "warden", "crypt", "archive", "rootvault" }
 Layout.ArenaSlots = 12 -- one per player is enough even if everyone plays alone
 
 function Layout.arenaOrigin(kind: string, slot: number): Vector3

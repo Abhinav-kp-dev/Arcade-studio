@@ -16,6 +16,9 @@ require(Services.Missions).start({
 	rain = require(Contracts.Rain),
 	marker = require(Contracts.Marker),
 	warden = require(Contracts.Warden),
+	crypt = require(Contracts.Dungeon),
+	archive = require(Contracts.Dungeon),
+	rootvault = require(Contracts.Dungeon),
 })
 
 local World = require(Services.WorldService)

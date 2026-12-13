@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared.Layout)
+local Ranks = require(Shared.Config.Ranks)
 local Remotes = require(Shared.Remotes)
 local World = require(script.Parent.WorldService)
 local PlayerData = require(script.Parent.PlayerData)
@@ -74,6 +75,11 @@ local function travel(player: Player, destination: unknown)
 	else
 		local info = (Layout.Lanterns :: any)[destination]
 		if not info or not entry.data.lanterns[destination] then
+			return
+		end
+		local land = Ranks.landAt(info.position.X, info.position.Z)
+		if land and not Ranks.open(land, entry.data) then
+			toast(player, `The ward around {land.name} holds. {land.why} first.`)
 			return
 		end
 		position, look = info.position + Vector3.new(0, 0, 11), info.position

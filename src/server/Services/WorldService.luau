@@ -15,6 +15,7 @@ local Arenas = require(WorldFolder.Arenas)
 local Valley = require(WorldFolder.Valley)
 local Ground = require(WorldFolder.Ground)
 local Models = require(WorldFolder.Models)
+local Landmarks = require(WorldFolder.Landmarks)
 
 local H = Layout.H
 local C = Color3.fromRGB
@@ -118,6 +119,7 @@ local function buildTown(parent: Instance)
 	valley.Name = "Valley"
 	valley.Parent = parent
 	World.Lanterns = Valley.build(valley)
+	World.DungeonDoors = Landmarks.build(valley)
 
 	local town = Instance.new("Folder")
 	town.Name = "Town"

@@ -17,7 +17,9 @@ local Kit = require(script.Parent.Parent.World.Kit)
 local Wilds = {}
 
 local at = Layout.at
-local BOUNTY = { husk = 3, blot = 4 }
+local BOUNTY = { husk = 3, blot = 4, stoneling = 5, bellbat = 4, wisp = 6, jarcrab = 8 }
+-- What the newer creatures carry; husks and ink blots are listed with the materials.
+local DROPS = { stoneling = "husk", bellbat = "ink", wisp = "ink", jarcrab = "shell" }
 local CAMP_WAKE, CAMP_SLEEP, CAMP_RESPAWN = 170, 270, 45
 local GATHER_RESPAWN = 90
 local NODE_RESPAWN = 75 -- per player, so nobody can strip a spot before you get there
@@ -81,7 +83,7 @@ end
 local function loot(dead, player: Player)
 	local position = dead.root.Position + Vector3.new(0, 5.5, 0)
 	for id, material in Swords.Materials do
-		if material.enemy == dead.kind then
+		if material.enemy == dead.kind or DROPS[dead.kind] == id then
 			give(player, id, 1, position)
 		end
 	end

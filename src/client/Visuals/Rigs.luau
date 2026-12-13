@@ -4,6 +4,9 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
+local Pets = require(script.Parent.Pets)
+local Monsters = require(script.Parent.Monsters)
+
 local Rigs = {}
 
 local V = Vector3.new
@@ -141,34 +144,6 @@ specs.orin = function()
 	return spec
 end
 
-specs.fox = function()
-	local fur, cream, tip = C(240, 132, 52), C(255, 236, 204), C(255, 214, 120)
-	return {
-		J("body", nil, V(0, 0, 0), {
-			P(V(0.9, 0.8, 1.4), V(0, 0, 0), fur, Enum.Material.SmoothPlastic),
-			P(V(0.7, 0.35, 1.1), V(0, -0.33, -0.1), cream, Enum.Material.SmoothPlastic),
-			P(V(0.22, 0.5, 0.26), V(-0.28, -0.5, -0.45), C(150, 76, 36), Enum.Material.SmoothPlastic),
-			P(V(0.22, 0.5, 0.26), V(0.28, -0.5, -0.45), C(150, 76, 36), Enum.Material.SmoothPlastic),
-			P(V(0.22, 0.5, 0.26), V(-0.28, -0.5, 0.45), C(150, 76, 36), Enum.Material.SmoothPlastic),
-			P(V(0.22, 0.5, 0.26), V(0.28, -0.5, 0.45), C(150, 76, 36), Enum.Material.SmoothPlastic),
-		}),
-		J("head", "body", V(0, 0.45, -0.7), {
-			P(V(1, 0.82, 0.8), V(0, 0.2, -0.1), fur, Enum.Material.SmoothPlastic),
-			P(V(0.5, 0.32, 0.4), V(0, 0.03, -0.62), cream, Enum.Material.SmoothPlastic),
-			P(V(0.14, 0.12, 0.1), V(0, 0.14, -0.84), C(50, 30, 30), Enum.Material.SmoothPlastic),
-			P(V(0.14, 0.2, 0.06), V(-0.24, 0.3, -0.51), C(255, 250, 200), NEON),
-			P(V(0.14, 0.2, 0.06), V(0.24, 0.3, -0.51), C(255, 250, 200), NEON),
-			P(V(0.28, 0.66, 0.14), CFrame.new(-0.34, 0.84, 0) * CFrame.Angles(0, 0, 0.25), fur, Enum.Material.SmoothPlastic),
-			P(V(0.28, 0.66, 0.14), CFrame.new(0.34, 0.84, 0) * CFrame.Angles(0, 0, -0.25), fur, Enum.Material.SmoothPlastic),
-		}),
-		J("tail", "body", V(0, 0.15, 0.65), { P(V(0.5, 0.5, 0.9), V(0, 0.15, 0.4), fur, Enum.Material.SmoothPlastic) }),
-		J("tail2", "tail", V(0, 0.3, 0.75), {
-			P(V(0.65, 0.65, 0.8), V(0, 0.15, 0.3), fur, Enum.Material.SmoothPlastic),
-			P(V(0.55, 0.55, 0.55), V(0, 0.32, 0.78), tip, NEON, { shape = BALL, light = true }),
-		}),
-	}
-end
-
 local styles = {
 	mira = function()
 		return addParts(humanoid(C(214, 168, 132), C(56, 70, 112), C(214, 172, 90), C(206, 208, 218), C(48, 48, 66)), "torso", {
@@ -266,64 +241,14 @@ specs.dummy = function()
 	}
 end
 
-specs.owl = function()
-	local feather, belly, dark, gold = C(122, 158, 200), C(236, 228, 208), C(74, 98, 140), C(255, 206, 90)
-	local smooth = Enum.Material.SmoothPlastic
-	return {
-		J("body", nil, V(0, 0, 0), {
-			P(V(1.1, 1.25, 1), V(0, 0, 0), feather, smooth, { shape = BALL }),
-			P(V(0.8, 0.9, 0.3), V(0, -0.1, -0.38), belly, smooth),
-			P(V(0.18, 0.25, 0.18), V(-0.22, -0.66, -0.1), gold, smooth),
-			P(V(0.18, 0.25, 0.18), V(0.22, -0.66, -0.1), gold, smooth),
-			P(V(0.5, 0.14, 0.5), V(0, -0.45, 0.55), dark, smooth),
-		}),
-		J("head", "body", V(0, 0.62, 0), {
-			P(V(1.05, 1.05, 1.05), V(0, 0.24, 0), feather, smooth, { shape = BALL }),
-			P(V(0.34, 0.34, 0.14), V(-0.22, 0.3, -0.46), gold, NEON, { shape = BALL, light = true }),
-			P(V(0.34, 0.34, 0.14), V(0.22, 0.3, -0.46), gold, NEON, { shape = BALL }),
-			P(V(0.14, 0.16, 0.08), V(-0.22, 0.3, -0.56), C(30, 24, 40), smooth),
-			P(V(0.14, 0.16, 0.08), V(0.22, 0.3, -0.56), C(30, 24, 40), smooth),
-			P(V(0.16, 0.2, 0.22), V(0, 0.08, -0.55), C(214, 150, 70), smooth),
-			P(V(0.18, 0.4, 0.14), CFrame.new(-0.34, 0.76, 0) * CFrame.Angles(0, 0, 0.45), dark, smooth),
-			P(V(0.18, 0.4, 0.14), CFrame.new(0.34, 0.76, 0) * CFrame.Angles(0, 0, -0.45), dark, smooth),
-		}),
-		J("wingL", "body", V(-0.5, 0.2, 0), { P(V(1.1, 0.14, 0.7), V(-0.5, 0, 0.05), dark, smooth) }),
-		J("wingR", "body", V(0.5, 0.2, 0), { P(V(1.1, 0.14, 0.7), V(0.5, 0, 0.05), dark, smooth) }),
-	}
-end
-
-specs.hare = function()
-	local fur, cream, pink = C(214, 190, 150), C(248, 240, 224), C(240, 160, 170)
-	local smooth = Enum.Material.SmoothPlastic
-	return {
-		J("body", nil, V(0, 0, 0), {
-			P(V(0.95, 0.95, 1.3), V(0, 0, 0.1), fur, smooth),
-			P(V(0.75, 0.45, 1), V(0, -0.3, -0.05), cream, smooth),
-			P(V(0.26, 0.45, 0.3), V(-0.26, -0.55, -0.35), fur, smooth),
-			P(V(0.26, 0.45, 0.3), V(0.26, -0.55, -0.35), fur, smooth),
-			P(V(0.36, 0.3, 0.8), V(-0.4, -0.6, 0.45), cream, smooth),
-			P(V(0.36, 0.3, 0.8), V(0.4, -0.6, 0.45), cream, smooth),
-		}),
-		J("head", "body", V(0, 0.5, -0.55), {
-			P(V(0.85, 0.8, 0.8), V(0, 0.2, -0.1), fur, smooth),
-			P(V(0.45, 0.3, 0.3), V(0, 0.05, -0.55), cream, smooth),
-			P(V(0.12, 0.1, 0.08), V(0, 0.16, -0.72), pink, smooth),
-			P(V(0.13, 0.18, 0.06), V(-0.22, 0.32, -0.51), C(120, 220, 255), NEON),
-			P(V(0.13, 0.18, 0.06), V(0.22, 0.32, -0.51), C(120, 220, 255), NEON),
-		}),
-		J("ears", "head", V(0, 0.55, 0), {
-			P(V(0.22, 1.1, 0.14), CFrame.new(-0.2, 0.5, 0) * CFrame.Angles(0, 0, 0.14), fur, smooth),
-			P(V(0.1, 0.8, 0.05), CFrame.new(-0.2, 0.5, -0.09) * CFrame.Angles(0, 0, 0.14), pink, smooth),
-			P(V(0.22, 1.1, 0.14), CFrame.new(0.2, 0.5, 0) * CFrame.Angles(0, 0, -0.14), fur, smooth),
-			P(V(0.1, 0.8, 0.05), CFrame.new(0.2, 0.5, -0.09) * CFrame.Angles(0, 0, -0.14), pink, smooth),
-		}),
-		J("tail", "body", V(0, 0.15, 0.8), { P(V(0.55, 0.55, 0.55), V(0, 0, 0.12), cream, NEON, { shape = BALL, light = true }) }),
-	}
+-- The dungeon creatures; the pets are kept apart so a species can share a name with nothing.
+for kind, spec in Monsters.specs do
+	specs[kind] = spec
 end
 
 -- Which generated model stands for each creature or character.
-local MESHES = { husk = "husk", orin = "orin", mira = "captain", nera = "surveyor", rook = "rival", fox = "fox", owl = "owl", hare = "hare", dummy = "dummy" }
-local SEGMENTS = { ["left wing"] = "wing", ["right wing"] = "wing", ["left arm"] = "arm", ["right arm"] = "arm", ["left leg"] = "leg", ["right leg"] = "leg" }
+local MESHES = { husk = "husk", orin = "orin", mira = "captain", nera = "surveyor", rook = "rival", dummy = "dummy" }
+local SEGMENTS = { ["left arm"] = "arm", ["right arm"] = "arm", ["left leg"] = "leg", ["right leg"] = "leg" }
 
 local function newRig(kind: string)
 	local model = Instance.new("Model")
@@ -473,7 +398,7 @@ function Rigs.build(kind: string, style: string?, parent: Instance)
 	end
 	local spec
 	if named then
-		spec = if style == "fox" or style == "owl" or style == "hare" then specs[style :: string]() else (styles[style or "mira"] or styles.mira)()
+		spec = if kind == "spirit" then (Pets.specs[style :: string] or Pets.specs.fox)() else (styles[style or "mira"] or styles.mira)()
 	else
 		spec = specs[if dummyLook then style :: string else kind]()
 	end
@@ -486,6 +411,11 @@ function Rigs.build(kind: string, style: string?, parent: Instance)
 			local part = Instance.new("Part")
 			if s.shape then
 				part.Shape = s.shape
+			end
+			if s.round then
+				local mesh = Instance.new("SpecialMesh")
+				mesh.MeshType = Enum.MeshType.Sphere
+				mesh.Parent = part
 			end
 			part.Size = s.size
 			part.Color = s.color
@@ -500,13 +430,13 @@ function Rigs.build(kind: string, style: string?, parent: Instance)
 			part.Parent = model
 			if s.light then
 				local light = Instance.new("PointLight")
-				light.Color = C(255, 180, 90)
+				light.Color = s.color
 				light.Range = 10
 				light.Brightness = 0.7
 				light.Parent = part
 				local sparkle = Instance.new("ParticleEmitter")
 				sparkle.Texture = "rbxasset://textures/particles/sparkles_main.dds"
-				sparkle.Color = ColorSequence.new(C(255, 200, 100))
+				sparkle.Color = ColorSequence.new(s.color)
 				sparkle.Size = NumberSequence.new(0.35, 0)
 				sparkle.Lifetime = NumberRange.new(0.5, 1)
 				sparkle.Rate = 9

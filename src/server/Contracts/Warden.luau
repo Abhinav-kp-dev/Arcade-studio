@@ -1,4 +1,4 @@
--- Chapter 1, part 3: Warden of the Old Bridge. The D-rank field trial.
+-- Chapter 1, part 3: Warden of the Old Bridge. The guild work of rank D.
 local Services = script.Parent.Parent.Services
 local Actors = require(Services.Actors)
 
@@ -80,7 +80,8 @@ return function(run)
 	task.wait(6)
 	run:claimAtBoard()
 	run:say({
-		{ "Captain Mira", "He let you through? Then you pass, Rank D." },
+		{ "Captain Mira", "He let you through? Then the southern wards will let you through too." },
+		{ "Captain Mira", "Go down past the marsh. Clear the Drowned Archive and you stand as rank C." },
 		{ "Captain Mira", "And we have some very old questions to answer." },
 		{ "Captain Mira", "The great ravine bridge answers to you now. Go and see the far shore." },
 	})

@@ -8,6 +8,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Contracts = require(Shared.Config.Contracts)
 local GameConfig = require(Shared.Config.GameConfig)
 local Layout = require(Shared.Layout)
+local Ranks = require(Shared.Config.Ranks)
 local Remotes = require(Shared.Remotes)
 
 local Services = script.Parent
@@ -289,32 +290,33 @@ local function reward(run)
 	local info = Contracts[run.id]
 	for _, player in run:members() do
 		local entry = PlayerData.get(player)
-		if not entry then
+		-- A dungeon pays those who fought in it, not those who never walked through the door.
+		if not entry or (info.Dungeon and not run.inside[player.UserId]) then
 			continue
 		end
 		local first = not entry.data.completed[run.id]
 		local coin = if first then info.Coin else math.floor(info.Coin * 0.4)
 		local rep = if first then info.Reputation else 2
-		local promoted = false
+		local promoted = nil
 		PlayerData.update(player, function(data)
 			data.coin += coin
 			data.reputation += rep
 			data.completed[run.id] = (data.completed[run.id] or 0) + 1
 			data.trophies[info.Trophy] = true
+			for material, count in info.Loot or {} do
+				data.materials[material] = (data.materials[material] or 0) + count
+			end
 			if run.hasSpirit then
 				data.spirit = true
 			end
 			if run.id == "warden" then
 				data.routes.oldBridge = true
-				if data.rank == "E" and data.completed.rain and data.completed.marker then
-					data.rank = "D"
-					promoted = true
-				end
 			end
+			promoted = Ranks.promote(data)
 		end)
 		Remotes.get("Fx"):FireClient(player, {
 			kind = "reward", title = info.Title, coin = coin, reputation = rep,
-			trophy = if first then info.Trophy else nil, promoted = promoted,
+			trophy = if first then info.Trophy else nil, promoted = promoted, dungeon = info.Dungeon, loot = info.Loot,
 		})
 		if entry.data.spirit then
 			Spirits.ensure(player)
@@ -329,6 +331,15 @@ local function unlocked(player: Player, id: string): (boolean, string?)
 	end
 	if Contracts[id].NeedsSpirit and not entry.data.spiritKind then
 		return false, "First find your own spirit out in Rainwood."
+	end
+	local rank = Contracts[id].Rank
+	if rank and not Ranks.atLeast(entry.data.rank, rank) then
+		for _, need in Ranks.Ladder[entry.data.rank].needs do
+			if not entry.data.completed[need] then
+				return false, `This needs rank {rank}. Next: {Contracts[need].Title}`
+			end
+		end
+		return false, `This needs rank {rank}.`
 	end
 	for _, need in Contracts[id].Requires do
 		if not entry.data.completed[need] then
@@ -357,13 +368,24 @@ local function accept(player: Player, id: string)
 		return
 	end
 
+	local dungeon = Contracts[id].Dungeon
 	local roster, count = {}, 0
 	for _, member in Parties.members(player) do
-		if PlayerData.get(member) and not runOf(member) and Contracts[id].NeedsSpirit and not PlayerData.get(member).data.spiritKind then
-			toast(member, "Find your own spirit before joining a contract.")
-		elseif PlayerData.get(member) and not runOf(member) then
+		if not PlayerData.get(member) or runOf(member) then
+			continue
+		end
+		local mayJoin, reason = true, nil
+		if dungeon then
+			-- Dungeons are rank trials: each member must have earned this one.
+			mayJoin, reason = unlocked(member, id)
+		elseif Contracts[id].NeedsSpirit and not PlayerData.get(member).data.spiritKind then
+			mayJoin, reason = false, "Find your own spirit before joining a contract."
+		end
+		if mayJoin then
 			roster[member.UserId] = true
 			count += 1
+		else
+			toast(member, reason :: string)
 		end
 	end
 	local arena = World.acquireArena(id)
@@ -389,6 +411,18 @@ local function accept(player: Player, id: string)
 			Spirits.ensure(member)
 		end
 	end
+	-- Those already at the dungeon door go straight in; the rest walk up to it.
+	if dungeon then
+		local gate = Layout.Gates[id]
+		for _, member in run:members() do
+			local hrp = member.Character and member.Character:FindFirstChild("HumanoidRootPart")
+			if member == player or (hrp and ((hrp :: BasePart).Position - gate.position).Magnitude < 45) then
+				run.inside[member.UserId] = true
+				task.spawn(enterArena, member, run, run.respawn)
+			end
+		end
+	end
+
 	run.thread = task.spawn(function()
 		local success, err = pcall(scripts[id], run)
 		if success then
@@ -420,6 +454,26 @@ end
 local function nearBoard(player: Player): boolean
 	local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	return hrp ~= nil and ((hrp :: BasePart).Position - Layout.Board).Magnitude <= 18
+end
+
+-- The nearest open ground just outside a warded land, on whichever of its edges is closest and
+-- does not lead into another ward. With none, back to the village.
+local function outside(land, position: Vector3, profile: any): Vector3
+	local box = land.box
+	local best, bestDistance = Layout.Spawn, math.huge
+	for _, edge in {
+		{ position.X - box[1], box[1] - 8, position.Z, box[1] > Layout.ValleyMin.X },
+		{ box[2] - position.X, box[2] + 8, position.Z, box[2] < Layout.ValleyMax.X },
+		{ position.Z - box[3], position.X, box[3] - 8, box[3] > Layout.ValleyMin.Z },
+		{ box[4] - position.Z, position.X, box[4] + 8, box[4] < Layout.ValleyMax.Z },
+	} do
+		local beyond = Ranks.landAt(edge[2], edge[3])
+		if edge[4] and edge[1] < bestDistance and (not beyond or Ranks.open(beyond, profile)) then
+			bestDistance = edge[1]
+			best = Layout.at(edge[2], Layout.heightAt(edge[2], edge[3]), edge[3])
+		end
+	end
+	return best
 end
 
 function Missions.start(contractScripts)
@@ -454,6 +508,15 @@ function Missions.start(contractScripts)
 		end
 	end)
 
+	for id, door in World.DungeonDoors do
+		door.Triggered:Connect(function(player)
+			local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+			if hrp and ((hrp :: BasePart).Position - Layout.Gates[id].position).Magnitude < 30 then
+				accept(player, id)
+			end
+		end)
+	end
+
 	Remotes.get("Board").OnServerEvent:Connect(function(player, action: unknown, id: unknown)
 		if action == "abandon" then
 			local run = runOf(player)
@@ -473,7 +536,7 @@ function Missions.start(contractScripts)
 					abort(run)
 				end
 			end
-		elseif action == "accept" and type(id) == "string" and scripts[id] and nearBoard(player) then
+		elseif action == "accept" and type(id) == "string" and table.find(Contracts.Order, id) and nearBoard(player) then
 			accept(player, id)
 		end
 	end)
@@ -514,7 +577,8 @@ function Missions.start(contractScripts)
 		return Layout.Spawn
 	end
 
-	-- Gates into arenas, and the far shore, which only route holders may visit.
+	-- Gates into arenas, the warded lands, and the far shore, which only route holders may visit.
+	local warned: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
 	task.spawn(function()
 		while true do
 			task.wait(0.25)
@@ -530,6 +594,15 @@ function Missions.start(contractScripts)
 					local flat = Vector3.new(position.X - gate.position.X, 0, position.Z - gate.position.Z)
 					if flat.Magnitude < 7 then
 						task.spawn(enterArena, player, run, run.respawn)
+					end
+				end
+				local land = if player:GetAttribute("Area") == "town" then Ranks.landAt(position.X, position.Z) else nil
+				local holder = PlayerData.get(player)
+				if land and holder and not Ranks.open(land, holder.data) then
+					task.spawn(World.travel, player, outside(land, position, holder.data))
+					if os.clock() - (warned[player] or 0) > 4 then
+						warned[player] = os.clock()
+						toast(player, `The ward around {land.name} holds. {land.why} first.`)
 					end
 				end
 				local lo, hi = Layout.FarShoreMin, Layout.FarShoreMax

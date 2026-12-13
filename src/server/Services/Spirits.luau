@@ -23,11 +23,14 @@ local handlers: { (Player) -> boolean } = {}
 
 -- Where each species keeps beside you, and how high its middle sits above the ground.
 local FOLLOW = {
-	fox = Vector3.new(3.2, 0, 2.5),
+	fox = Vector3.new(3.4, 0, 2.6),
 	owl = Vector3.new(3, 0, 1.5),
-	hare = Vector3.new(-3.2, 0, 2),
+	hare = Vector3.new(-3.4, 0, 2.2),
+	otter = Vector3.new(-3.4, 0, 2.6),
+	deer = Vector3.new(3.6, 0, 2.6),
 }
-local LIFT = { fox = 0.66, hare = 0.56 } -- walkers; the owl flies at your shoulder
+-- How far each walker's middle sits above its feet (see client/Visuals/Pets); the owl flies.
+local LIFT = { fox = 1.04, hare = 0.96, otter = 0.82, deer = 1.29 }
 
 -- A handler returns true if the command did something where the player stands.
 function Spirits.addCommandHandler(handler: (Player) -> boolean)
@@ -68,6 +71,11 @@ function Spirits.despawn(player: Player)
 end
 
 -- `face` is the way it looks while it waits there.
+-- How much higher a resting pet sits in its nest, so the long-legged ones do not sink into it.
+function Spirits.nestLift(species: string): Vector3
+	return Vector3.new(0, math.max((LIFT[species] or 0) - 0.75, 0), 0)
+end
+
 function Spirits.holdAt(player: Player, position: Vector3?, face: Vector3?)
 	local flicker = flickers[player]
 	if flicker then

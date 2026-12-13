@@ -77,7 +77,7 @@ function Actors.npc(name: string, position: Vector3, look: Vector3, style: strin
 	return root
 end
 
--- kind: "husk" | "blot" | "orin". `targets` returns the players this actor may fight.
+-- kind: a key of Balance.Enemies. `targets` returns the players this actor may fight.
 function Actors.spawn(kind: string, position: Vector3, options: { [string]: any })
 	local cfg = Balance.Enemies[kind]
 	local health = math.floor(cfg.Health * (options.scale or 1))
@@ -88,6 +88,9 @@ function Actors.spawn(kind: string, position: Vector3, options: { [string]: any 
 	root:SetAttribute("MaxStagger", cfg.StaggerMax)
 	root:SetAttribute("DisplayName", cfg.Name)
 	root:SetAttribute("RunId", options.runId)
+	if cfg.Boss then
+		root:SetAttribute("Boss", true)
+	end
 	root.Parent = World.Actors
 
 	local actor = {
@@ -130,7 +133,7 @@ function Actors.dummy(position: Vector3, look: string, face: Vector3)
 	root:SetAttribute("Style", look)
 	root.CFrame = CFrame.lookAt(position, position + face)
 	root.Parent = World.Actors
-	active[{ kind = "dummy", root = root, alive = true, passive = true, state = "idle", stateEnd = 0 }] = true
+	active[{ kind = "dummy", cfg = {}, root = root, alive = true, passive = true, state = "idle", stateEnd = 0 }] = true
 end
 
 -- Called by Combat after server validation.
@@ -145,12 +148,13 @@ function Actors.damage(actor, amount: number, stagger: number, by: Player?)
 	end
 	if actor.state == "staggered" then
 		amount *= 1.5
-	elseif actor.kind == "orin" and actor.state == "recover" then
+	elseif actor.cfg.Boss and actor.state == "recover" then
 		amount *= 1.25
 		stagger *= 2 -- punish window after a committed swing
 	end
 	amount = math.floor(amount)
-	local floor = if actor.kind == "orin" then 1 else 0
+	-- The warden kneels; he does not die.
+	local floor = if actor.cfg.Kneels then 1 else 0
 	if by and actor.hitters then
 		actor.hitters[by] = true
 	end
@@ -191,7 +195,7 @@ function Actors.slow(actor, factor: number, seconds: number)
 	if not actor.alive or actor.passive then
 		return
 	end
-	if actor.kind == "orin" then
+	if actor.cfg.Boss then
 		factor = math.max(factor, 0.7)
 	end
 	actor.slowFactor, actor.slowUntil = factor, now() + seconds
@@ -207,7 +211,7 @@ function Actors.burn(actor, damage: number, ticks: number, by: Player)
 end
 
 function Actors.push(actor, direction: Vector3, distance: number)
-	if not actor.alive or actor.passive or actor.kind == "orin" or actor.kind == "dummy" then
+	if not actor.alive or actor.passive or actor.kind == "dummy" or actor.cfg.Boss then
 		return
 	end
 	local pos = actor.root.Position
@@ -241,7 +245,7 @@ function Actors.inRange(origin: Vector3, look: Vector3, range: number, minDot: n
 	local found = {}
 	for actor in active do
 		local delta = flat(actor.root.Position - origin)
-		local reach = range + (if actor.kind == "orin" then 3 else 0)
+		local reach = range + (if actor.cfg and actor.cfg.Boss then actor.cfg.Size - 0.5 else 0)
 		if delta.Magnitude <= reach and math.abs(actor.root.Position.Y + 3 - origin.Y) < 10 then
 			if delta.Magnitude < 4 or delta.Unit:Dot(flat(look).Unit) >= minDot then
 				table.insert(found, actor)
@@ -262,7 +266,14 @@ end
 
 local function shapeHits(attack, position: Vector3): boolean
 	local delta = flat(position - attack.origin)
-	if attack.shape == "circle" then
+	if attack.shape == "spots" then
+		for _, spot in attack.spots do
+			if flat(position - spot).Magnitude <= attack.a + 1 then
+				return true
+			end
+		end
+		return false
+	elseif attack.shape == "circle" then
 		return delta.Magnitude <= attack.a + 1
 	elseif attack.shape == "arc" then
 		return delta.Magnitude <= attack.a + 1 and (delta.Magnitude < 2 or delta.Unit:Dot(attack.dir) >= math.cos(math.rad(attack.b / 2)))
@@ -284,11 +295,11 @@ end
 -- Keeps enemies from standing inside one another.
 local function crowding(actor, position: Vector3): Vector3
 	local push = Vector3.zero
-	local mine = if actor.kind == "orin" then 3.5 else 1.8
+	local mine = actor.cfg.Size or 1.8
 	for other in active do
 		if other ~= actor and other.alive and other.kind ~= "dummy" then
 			local away = flat(position - other.root.Position)
-			local room = mine + (if other.kind == "orin" then 3.5 else 1.8)
+			local room = mine + (other.cfg.Size or 1.8)
 			local gap = away.Magnitude
 			if gap < room and gap > 0.05 then
 				push += away.Unit * (room - gap)
@@ -309,7 +320,7 @@ local function move(actor, goal: Vector3, speed: number, dt: number, face: Vecto
 	local heading: Vector3? = nil
 	if delta.Magnitude > 0.2 then
 		local step = math.min(speed * dt, delta.Magnitude)
-		local direction = Footing.steer(pos, delta.Unit, step + (if actor.kind == "orin" then 3 else 1.6))
+		local direction = Footing.steer(pos, delta.Unit, step + (if actor.cfg.Boss then 3 else 1.6))
 		if direction then
 			nextPos = pos + direction * step
 			-- Going round something: look where you are going.
@@ -347,7 +358,7 @@ local function move(actor, goal: Vector3, speed: number, dt: number, face: Vecto
 	end
 	local look = heading or flat(face - nextPos)
 	if look.Magnitude > 0.1 then
-		local facing = Footing.turn(flat(actor.root.CFrame.LookVector), look.Unit, dt * (if actor.kind == "orin" then 5 else 10))
+		local facing = Footing.turn(flat(actor.root.CFrame.LookVector), look.Unit, dt * (if actor.cfg.Boss then 5 else 10))
 		actor.root.CFrame = CFrame.lookAt(nextPos, nextPos + facing)
 	else
 		actor.root.CFrame = CFrame.new(nextPos) * actor.root.CFrame.Rotation
@@ -373,28 +384,66 @@ local function wander(actor, dt: number)
 	end
 end
 
+-- Marked places for a "spots" attack: under each foe first, then scattered around them.
+local function spotsFor(actor, count: number, radius: number): { Vector3 }
+	local spots = {}
+	local targets = livingTargets(actor)
+	for _, t in targets do
+		if #spots < count then
+			table.insert(spots, Vector3.new(t.position.X, actor.root.Position.Y, t.position.Z))
+		end
+	end
+	local b = actor.bounds
+	local i = 0
+	while #spots < count and #targets > 0 do
+		i += 1
+		local around = targets[(i - 1) % #targets + 1].position
+		local angle, far = math.random() * math.pi * 2, radius * (1.3 + math.random() * 1.6)
+		local x, z = around.X + math.cos(angle) * far, around.Z + math.sin(angle) * far
+		if b then
+			x, z = math.clamp(x, b[1], b[2]), math.clamp(z, b[3], b[4])
+		end
+		table.insert(spots, Vector3.new(x, actor.root.Position.Y, z))
+	end
+	return spots
+end
+
 local function startAttack(actor, target)
 	local pos = actor.root.Position
 	local dir = flat(target.position - pos)
 	dir = if dir.Magnitude > 0.1 then dir.Unit else actor.root.CFrame.LookVector
 	local cfg = actor.cfg
-	local attack
 
-	if actor.kind == "husk" then
-		attack = { shape = "circle", origin = pos + dir * 3.5, dir = dir, a = cfg.Radius, b = 0, windup = cfg.Windup, recover = cfg.Recover, damage = cfg.Damage, pose = "strike" }
-	elseif actor.kind == "blot" then
-		attack = { shape = "circle", origin = Vector3.new(target.position.X, pos.Y, target.position.Z), dir = dir, a = cfg.Radius, b = 0, windup = cfg.Windup + (target.position - pos).Magnitude / cfg.ProjectileSpeed, recover = cfg.Recover, damage = cfg.Damage, pose = "cast" }
-	else
+	local name = "hit"
+	if cfg.Phases then
 		actor.pattern += 1
-		local cycle = if actor.phase == 1 then { "sweep", "overhead" } else { "sweep", "ring", "overhead" }
-		local name = cycle[(actor.pattern - 1) % #cycle + 1]
-		if name == "sweep" then
-			attack = { shape = "arc", origin = pos, dir = dir, a = 15, b = 180, windup = 1.15, recover = 1.3, damage = cfg.Damage, pose = "sweep" }
-		elseif name == "overhead" then
-			attack = { shape = "rect", origin = pos, dir = dir, a = 7, b = 19, windup = 1.6, recover = 2.4, damage = cfg.Damage * 1.5, pose = "overhead" }
-		else
-			attack = { shape = "circle", origin = pos, dir = dir, a = 18, b = 0, windup = 1.7, recover = 1.9, damage = cfg.Damage, pose = "ring" }
+		local cycle = cfg.Phases[math.min(actor.phase, #cfg.Phases)]
+		name = cycle[(actor.pattern - 1) % #cycle + 1]
+	end
+	local move = cfg.Attacks[name]
+	local attack = {
+		shape = move.shape, origin = pos, dir = dir, a = move.a, b = move.b or 0, spots = {},
+		windup = move.windup, recover = move.recover, damage = cfg.Damage * (move.mult or 1), pose = move.pose, dash = move.dash,
+	}
+	if move.at == "front" then
+		attack.origin = pos + dir * 3.5
+	elseif move.at == "target" then
+		attack.origin = Vector3.new(target.position.X, pos.Y, target.position.Z)
+	end
+	if move.travel then
+		attack.windup += (target.position - pos).Magnitude / move.travel
+	end
+	if move.shape == "spots" then
+		-- The second half of a boss fight marks one more place.
+		local count = move.count + (if cfg.Boss and actor.phase > 1 then 1 else 0)
+		attack.spots = spotsFor(actor, count, move.a)
+		for i, spot in attack.spots do
+			actor.root:SetAttribute("Spot" .. i, spot)
 		end
+		attack.b = #attack.spots
+	end
+	if cfg.Resets and actor.phase > 1 then
+		attack.windup *= 0.9
 	end
 
 	actor.attack = attack
@@ -402,6 +451,17 @@ local function startAttack(actor, target)
 	telegraph(actor, attack.shape, attack.origin, attack.dir, attack.a, attack.b)
 	actor.root:SetAttribute("Pose", attack.pose)
 	setState(actor, "windup", attack.windup)
+end
+
+-- A charge carries the attacker along the line it marked.
+local function dash(actor, attack)
+	local from = actor.root.Position
+	local to = from + attack.dir * attack.dash
+	local b = actor.bounds
+	if b then
+		to = Vector3.new(math.clamp(to.X, b[1], b[2]), to.Y, math.clamp(to.Z, b[3], b[4]))
+	end
+	actor.dash = { from = from, to = to, start = now(), time = 0.35 }
 end
 
 local function step(actor, dt: number)
@@ -425,10 +485,21 @@ local function step(actor, dt: number)
 	if actor.kind == "dummy" then
 		return
 	end
+	local moving = actor.dash
+	if moving then
+		local k = math.clamp((t - moving.start) / moving.time, 0, 1)
+		actor.root.CFrame = CFrame.new(moving.from:Lerp(moving.to, k)) * actor.root.CFrame.Rotation
+		if k >= 1 then
+			actor.dash = nil
+		end
+	end
 	if actor.state == "windup" then
 		if t >= actor.stateEnd then
 			local attack = actor.attack
 			resolve(actor, attack)
+			if attack.dash then
+				dash(actor, attack)
+			end
 			actor.root:SetAttribute("Shape", nil)
 			actor.root:SetAttribute("StrikeAt", t)
 			setState(actor, "recover", attack.recover)
@@ -455,6 +526,12 @@ local function step(actor, dt: number)
 	end
 
 	if not best then
+		-- A dungeon boss with nobody left standing recovers, so it cannot be worn down by falling.
+		if actor.cfg.Resets and actor.health < actor.maxHealth then
+			actor.health, actor.stagger = actor.maxHealth, 0
+			actor.root:SetAttribute("Health", actor.health)
+			actor.root:SetAttribute("Stagger", 0)
+		end
 		if actor.wild and flat(actor.home - actor.root.Position).Magnitude <= 10 then
 			wander(actor, dt)
 		elseif flat(actor.home - actor.root.Position).Magnitude > 1 then
@@ -469,16 +546,10 @@ local function step(actor, dt: number)
 	end
 
 	local pos = actor.root.Position
-	local attackRange, goal = 0, best.position
-	if actor.kind == "husk" then
-		attackRange = actor.cfg.Range
-	elseif actor.kind == "blot" then
-		attackRange = actor.cfg.Range
-		if bestDist < actor.cfg.Keep then
-			goal = pos + flat(pos - best.position).Unit * 6
-		end
-	else
-		attackRange = 14
+	local attackRange, keep = actor.cfg.Range, actor.cfg.Keep
+	local goal = best.position
+	if keep and bestDist < keep then
+		goal = pos + flat(pos - best.position).Unit * 6
 	end
 
 	if bestDist <= attackRange and t >= actor.nextAttack then
@@ -486,7 +557,7 @@ local function step(actor, dt: number)
 		return
 	end
 
-	local wantsMove = bestDist > attackRange - 1.5 or (actor.kind == "blot" and bestDist < actor.cfg.Keep)
+	local wantsMove = bestDist > attackRange - 1.5 or (keep ~= nil and bestDist < keep)
 	move(actor, if wantsMove then goal else pos, actor.cfg.Speed, dt, best.position)
 	local state = if wantsMove then "move" else "idle"
 	if actor.state ~= state then

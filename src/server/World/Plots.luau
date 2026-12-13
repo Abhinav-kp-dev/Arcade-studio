@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage:WaitForChild("Shared").Layout)
+local DenConfig = require(ReplicatedStorage.Shared.Config.Den)
 local Kit = require(script.Parent.Kit)
 local Cottage = require(script.Parent.Cottage)
 local Scenery = require(script.Parent.Scenery)
@@ -92,9 +93,25 @@ local trophies = {
 		Kit.light(glow, C(255, 180, 90), 8, 0.6)
 	end,
 	sign = function(f, at)
-		piece(f, at, V(2.4, 1.2, 0.2), V(0, 0, 0), C(128, 92, 60), WOOD)
-		piece(f, at, V(1.4, 0.15, 0.1), V(0, 0.1, -0.15), C(40, 30, 30))
-		piece(f, at, V(0.5, 0.5, 0.1), V(0.7, -0.25, -0.15), C(212, 168, 86), METAL)
+		piece(f, at, V(1.6, 1.1, 0.2), V(0, -0.2, 0), C(128, 92, 60), WOOD)
+		piece(f, at, V(0.9, 0.15, 0.1), V(0, -0.1, -0.15), C(40, 30, 30))
+		piece(f, at, V(0.4, 0.4, 0.1), V(0.45, -0.45, -0.15), C(212, 168, 86), METAL)
+	end,
+	bellcharm = function(f, at)
+		piece(f, at, V(0.9, 0.9, 0.9), V(0, 0.3, 0), C(206, 210, 220), METAL, Enum.PartType.Ball)
+		piece(f, at, V(1.2, 0.25, 1.2), V(0, -0.15, 0), C(206, 210, 220), METAL)
+		piece(f, at, V(0.3, 0.6, 0.3), V(0, -0.5, 0), C(186, 120, 255), NEON)
+	end,
+	tidelantern = function(f, at)
+		local glow = piece(f, at, V(0.8, 1.1, 0.8), V(0, 0, 0), C(90, 232, 220), NEON)
+		piece(f, at, V(1.1, 0.25, 1.1), V(0, 0.7, 0), C(202, 160, 80), METAL)
+		piece(f, at, V(1.1, 0.25, 1.1), V(0, -0.7, 0), C(202, 160, 80), METAL)
+		Kit.light(glow, C(90, 232, 220), 8, 0.6)
+	end,
+	heartleaf = function(f, at)
+		piece(f, at, V(0.9, 1.1, 0.9), V(0, -0.35, 0), C(140, 240, 130), NEON, Enum.PartType.Ball)
+		piece(f, at, V(0.8, 0.18, 0.4), V(0.3, 0.25, 0), C(96, 150, 64), WOOD)
+		piece(f, at, V(0.15, 0.7, 0.15), V(0, 0.4, 0), C(116, 80, 52), WOOD)
 	end,
 	seal = function(f, at)
 		local disc = piece(f, at, V(0.3, 1.6, 1.6), V(0, 0, 0), C(212, 168, 86), METAL, Enum.PartType.Cylinder)
@@ -296,9 +313,9 @@ function Plots.render(index: number, owner: { userId: number, name: string }?, d
 			furniture[id](plot.furnishings, floor * CFrame.new(spot))
 		end
 	end
-	for i, id in { "lantern", "sign", "seal" } do
+	for i, id in DenConfig.TrophyOrder do
 		if data.trophies[id] then
-			trophies[id](plot.furnishings, plot.cf * CFrame.new((i - 2) * 3.8, 6.6 + LIFT, D / 2 - 1.3))
+			trophies[id](plot.furnishings, plot.cf * CFrame.new((i - 3.5) * 1.9, 6.6 + LIFT, D / 2 - 1.3))
 		end
 	end
 end

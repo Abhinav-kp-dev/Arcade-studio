@@ -235,7 +235,9 @@ end
 
 local function buildGates(root: Instance, out)
 	local gates = group(root, "Gates")
-	for kind, gate in Layout.Gates do
+	-- Contract gates only; dungeon doors are built out in their lands (see Landmarks).
+	for _, kind in { "rain", "marker", "warden" } do
+		local gate = Layout.Gates[kind]
 		local cf = CFrame.lookAt(gate.position, gate.position + gate.facing)
 		for _, x in { -9, 9 } do
 			Kit.part(gates, { size = Vector3.new(3, 13, 3), cf = cf * CFrame.new(x, 6.5, 0), color = STONE, mat = Enum.Material.Cobblestone })

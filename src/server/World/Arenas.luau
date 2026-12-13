@@ -8,6 +8,7 @@ local Layout = require(ReplicatedStorage:WaitForChild("Shared").Layout)
 local Kit = require(script.Parent.Kit)
 local Scenery = require(script.Parent.Scenery)
 local Ground = require(script.Parent.Ground)
+local Dungeons = require(script.Parent.Dungeons)
 
 local H = Layout.H
 local C = Color3.fromRGB
@@ -20,6 +21,7 @@ local EXTENT = {
 	rain = { -220, 40, -110, 110 },
 	marker = { -110, 110, -250, 40 },
 	warden = { -20, 260, -110, 110 },
+	crypt = Dungeons.Extent, archive = Dungeons.Extent, rootvault = Dungeons.Extent,
 }
 
 -- A group of parts that rises into place, falls away, or snaps hidden.
@@ -301,6 +303,10 @@ function builders.warden(folder: Instance, origin: Vector3, rng: Random, arena)
 	surroundings(origin, rng, EXTENT.warden)
 end
 
+for kind, builder in Dungeons.Builders do
+	builders[kind] = builder
+end
+
 -- Builds a fresh arena under `parent` and returns its handles.
 function Arenas.create(parent: Instance, kind: string, slot: number): any
 	local origin = Layout.arenaOrigin(kind, slot)
@@ -309,7 +315,7 @@ function Arenas.create(parent: Instance, kind: string, slot: number): any
 	-- Each member's client keeps the whole area loaded while they are on the run.
 	model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
 
-	local arena: any = { kind = kind, slot = slot, origin = origin, model = model }
+	local arena: any = { kind = kind, slot = slot, origin = origin, model = model, segments = segments }
 	builders[kind](model, origin, Random.new(77 + #kind), arena)
 	model.Parent = parent
 

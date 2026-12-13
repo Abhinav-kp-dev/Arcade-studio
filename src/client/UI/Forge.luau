@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared.Layout)
+local Ranks = require(Shared.Config.Ranks)
 local Remotes = require(Shared.Remotes)
 local Swords = require(Shared.Config.Swords)
 local ShopConfig = require(Shared.Config.Shop)
@@ -252,7 +253,8 @@ function ForgeUI.target(profile: any, root: BasePart): Vector3?
 	local best, bestDistance = nil, math.huge
 	local function consider(position: Vector3)
 		local distance = (position - root.Position).Magnitude
-		if distance < bestDistance and not isEmpty(position) then
+		local land = Ranks.landAt(position.X, position.Z)
+		if distance < bestDistance and not isEmpty(position) and (not land or Ranks.open(land, profile)) then
 			best, bestDistance = position, distance
 		end
 	end

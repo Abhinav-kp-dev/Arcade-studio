@@ -97,7 +97,34 @@ Frame rate could not be judged: Studio held 15 per second with the trees shown o
 | All three contracts again after the combat changes, ending at rank D | Pass |
 | World size, with the training grounds and racks | about 48,900 parts |
 
+## Results for ranks, warded lands, dungeons and pets (one player)
+Ranks and lands were set through a temporary test script; fights were driven by a script that
+teleports to step out of marks, so it dodges faster than a person can.
+
+| Case | Result |
+|---|---|
+| A new player sees six ward walls; walking or teleporting into each land moves you back | Pass |
+| Walls open in order: Highlands and Heights, then gorge, then marsh and waters, then grove | Pass |
+| Fast travel to a lit lantern in an open land works; in a warded land it is refused | Pass |
+| Orin's contract is refused at rank E and plays through at rank D, Far Shore included | Pass |
+| The other two contracts and the spirit rescue | Pass |
+| Each dungeon door to chest, ending at ranks D, C and B, with its trophy and coin | Pass |
+| Crypt boss with the wooden sword: dodging 24 s. Never dodging: won in 19 s, lowest health 75 | Pass |
+| Archive boss with Wayfarer's steel: dodging 36 s. Never dodging: died, boss at 332 of 1800 | Pass |
+| Rootvault boss with Frostbell: dodging 60 s. Never dodging: died, boss at 2074 of 3000 | Pass |
+| All five pets follow and stand at the right height; no script errors | Pass |
+| Each dungeon has its own dusk and haze inside, and the valley's light returns on leaving | Pass |
+| All six trophies fit on the mantel (edit mode; the sign, charm and pendant were reshaped after) | Pass |
+| World size with the two new lands | about 53,300 parts |
+
 ## Not tested
+- [ ] The dungeons fought by a person, and the hall waves at normal health
+- [ ] Walking from the village to the three dungeon doors by hand
+- [ ] A party with mixed ranks entering a dungeon
+- [ ] The reshaped sign, charm and pendant on the mantel, and a resting deer in the pet house, by eye
+- [ ] A wipe in a dungeon (back to the last door, boss recovers), dungeon replays and their pay
+- [ ] The new roaming camps and gathering spots in the Heights and the Waters
+- [ ] Lantern Night with the ward walls up, and starting while someone is in a dungeon
 - [ ] A real Robux purchase (the Game Passes do not exist yet)
 - [ ] Forging anything above the notched iron sword by gathering for it
 - [ ] Swords and materials surviving a rejoin, and the old four swords carrying over

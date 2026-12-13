@@ -127,6 +127,6 @@ return function(run)
 	run:claimAtBoard()
 	run:say({
 		{ "Surveyor Nera", "Our seal, on an erased road. Say nothing yet." },
-		{ "Captain Mira", "You are ready for the D-rank field trial. The Old Bridge, out in the gorge to the east." },
+		{ "Captain Mira", "One thing stands between you and rank D: the Bellkeeper's Crypt, north, up in the Heights." },
 	})
 end

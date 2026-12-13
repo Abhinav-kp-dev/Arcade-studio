@@ -9,7 +9,9 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Contracts = require(Shared.Config.Contracts)
 local DenConfig = require(Shared.Config.Den)
+local Ranks = require(Shared.Config.Ranks)
 local ShopConfig = require(Shared.Config.Shop)
 local Swords = require(Shared.Config.Swords)
 local SpiritConfig = require(Shared.Config.Spirits)
@@ -41,7 +43,20 @@ local scales: { UIScale } = {}
 local hud: any = {}
 local screen: ScreenGui
 
-local D_RANK_REPUTATION = 80 -- reputation from all three first clears
+-- How far along this rank's work a profile is: done, total and the next rank.
+local function rankProgress(data: any): (number, number, string?)
+	local step = data and Ranks.Ladder[data.rank]
+	if not step then
+		return 1, 1, nil
+	end
+	local done = 0
+	for _, id in step.needs do
+		if data.completed[id] then
+			done += 1
+		end
+	end
+	return done, #step.needs, step.next
+end
 
 local function send(name: string, ...)
 	Remotes.get(name):FireServer(...)
@@ -143,6 +158,18 @@ local KIND_COLOR = { rain = C(70, 130, 190), marker = C(80, 150, 100), warden = 
 local function openBoard(contracts)
 	local rank = profile and profile.rank or "E"
 	local list = window("Guild contracts", `Your rank: {rank}. Each squad gets its own path, so nobody has to wait.`, 500)
+	-- What stands between you and the next rank.
+	local step = Ranks.Ladder[rank]
+	if step then
+		local path = row(list, 34 + #step.needs * 20, 0)
+		text({ Text = `Your path to rank {step.next}`, Font = Theme.Bold, TextSize = 15, TextColor3 = Theme.Gold, TextXAlignment = Left, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -20, 0, 20), ZIndex = 13, Parent = path })
+		for i, id in step.needs do
+			local info = (Contracts :: any)[id]
+			local done = profile ~= nil and profile.completed[id] ~= nil
+			local note = if info.Dungeon then `dungeon, {info.Where}` else "guild contract"
+			text({ Text = `{if done then "✓" else "○"}  {info.Title}   ({note})`, TextSize = 13, TextColor3 = if done then C(150, 220, 140) else Theme.Cream, TextXAlignment = Left, Position = UDim2.fromOffset(18, 8 + i * 20), Size = UDim2.new(1, -24, 0, 18), ZIndex = 13, Parent = path })
+		end
+	end
 	for i, info in contracts do
 		local r = row(list, 116, i)
 		make("Frame", { BackgroundColor3 = KIND_COLOR[info.id] or Theme.Raised, BorderSizePixel = 0, Position = UDim2.fromOffset(8, 10), Size = UDim2.new(0, 6, 1, -20), ZIndex = 13, Parent = r }, { Theme.corner() })
@@ -247,6 +274,8 @@ local function openHelp()
 		{ "Interact", "Hold E at boards, lanterns and people" },
 		{ "Sprint", "V  •  run; the valley is big" },
 		{ "Contracts", "Take one at the board, then walk to its gate out in the region" },
+		{ "Ranks", "Finish your guild work, then your rank's dungeon. The board lists both" },
+		{ "Wards", "Blue walls open as you progress. Each says what it needs" },
 		{ "Travel", "Relight great lanterns, then travel from the Travel button" },
 		{ "Shops", "The smithy forges swords; Wickrest Goods sells tonics and treats" },
 		{ "Tonic", "H  •  drink to restore half your health" },
@@ -265,7 +294,7 @@ end
 
 -- Shown once, when you rescue your lost spirit.
 local function openPicker()
-	local list = window("Your spirit", "All three share the same gift. Choose who walks with you.", 420)
+	local list = window("Your spirit", "All five share the same gift. Choose who walks with you.", 520)
 	for i, species in SpiritConfig.Order do
 		local info = (SpiritConfig :: any)[species]
 		local r = row(list, 84, i)
@@ -385,7 +414,7 @@ end
 local function reward(data)
 	EffectsController.sound("Chime", 0.8)
 	local frame = popup(UDim2.fromScale(0.5, 0.4), Vector2.new(0.5, 0.5), UDim2.fromOffset(440, 230), 9)
-	text({ Text = if data.promoted then "PROMOTED TO RANK D" else "CONTRACT COMPLETE", Font = Theme.Title, TextSize = 32, TextColor3 = Theme.Gold, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 46), ZIndex = 26, Parent = frame })
+	text({ Text = if data.promoted then `PROMOTED TO RANK {data.promoted}` elseif data.dungeon then "DUNGEON CLEARED" else "CONTRACT COMPLETE", Font = Theme.Title, TextSize = 32, TextColor3 = Theme.Gold, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 46), ZIndex = 26, Parent = frame })
 	text({ Text = data.title, TextSize = 15, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 20), ZIndex = 26, Parent = frame })
 	local amounts = text({ Text = "", Font = Theme.Heavy, TextSize = 24, Position = UDim2.fromOffset(0, 86), Size = UDim2.new(1, 0, 0, 34), ZIndex = 26, Parent = frame })
 	task.spawn(function()
@@ -394,6 +423,15 @@ local function reward(data)
 			task.wait(0.04)
 		end
 	end)
+	if data.loot then
+		local got = {}
+		for _, id in Swords.MaterialOrder do
+			if data.loot[id] then
+				table.insert(got, `{data.loot[id]} {Swords.Materials[id].Name}`)
+			end
+		end
+		text({ Text = table.concat(got, "  •  "), TextSize = 13, TextColor3 = C(176, 222, 255), Position = UDim2.fromOffset(0, 150), Size = UDim2.new(1, 0, 0, 18), ZIndex = 26, Parent = frame })
+	end
 	if data.trophy then
 		text({ Text = "New trophy: " .. DenConfig.Trophies[data.trophy].Name, TextSize = 15, Position = UDim2.fromOffset(0, 130), Size = UDim2.new(1, 0, 0, 20), ZIndex = 26, Parent = frame })
 	end
@@ -689,11 +727,12 @@ local function update()
 	end
 
 	local boss = ActorController.boss()
-	local showBoss = boss ~= nil and mission.active and mission.contract == "warden" and boss:GetAttribute("State") ~= "kneel"
+	local showBoss = boss ~= nil and mission.active and boss:GetAttribute("State") ~= "kneel" and boss:GetAttribute("State") ~= "dead"
 	hud.boss.Visible = showBoss
 	if showBoss and boss then
 		local staggered = boss:GetAttribute("State") == "staggered"
-		hud.bossName.Text = if staggered then "Warden Orin  •  STAGGERED" else "Warden Orin"
+		local name = boss:GetAttribute("DisplayName")
+		hud.bossName.Text = if staggered then `{name}  •  STAGGERED` else name
 		hud.bossHealth(boss:GetAttribute("Health") / boss:GetAttribute("MaxHealth"))
 		hud.bossGuard(if staggered then 0 else 1 - boss:GetAttribute("Stagger") / boss:GetAttribute("MaxStagger"))
 	end
@@ -775,8 +814,9 @@ function UIController.start()
 	Remotes.get("Profile").OnClientEvent:Connect(function(data)
 		profile = data
 		hud.rankBadge.Text = data.rank
-		hud.rank.Text = if data.rank == "E" then `Rank E  •  {data.reputation}/{D_RANK_REPUTATION} to D` else `Rank {data.rank}  •  {data.reputation} reputation`
-		hud.rep(if data.rank == "E" then data.reputation / D_RANK_REPUTATION else 1)
+		local done, total, nextRank = rankProgress(data)
+		hud.rank.Text = if nextRank then `Rank {data.rank}  •  {done}/{total} to {nextRank}` else `Rank {data.rank}  •  {data.reputation} reputation`
+		hud.rep(done / total)
 		hud.coin.Text = tostring(data.coin)
 		InputController.tonics = data.tonics or 0
 		AbilityBar.count("tonic", InputController.tonics)

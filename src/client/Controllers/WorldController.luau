@@ -1,6 +1,7 @@
 -- Things only this player sees: name tags, the glow on the gate for your contract, a ring under
 -- the enemy you will hit, and the restored bridge once you have unlocked it.
 local CollectionService = game:GetService("CollectionService")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -8,6 +9,8 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Layout = require(Shared.Layout)
+local Ranks = require(Shared.Config.Ranks)
+local Contracts = require(Shared.Config.Contracts)
 local Remotes = require(Shared.Remotes)
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI").Theme)
@@ -196,6 +199,113 @@ local function homes()
 	end)
 end
 
+-- The ward walls round the lands you have not earned yet. Built only in your own game, so they
+-- are solid for you and gone for those who may pass. The server checks too.
+local function wards()
+	local built: { [string]: Folder } = {}
+	local WARD = Color3.fromRGB(150, 190, 255)
+
+	local function segment(folder: Instance, from: Vector2, to: Vector2, name: string)
+		local length = (to - from).Magnitude
+		local count = math.ceil(length / 30)
+		for i = 0, count - 1 do
+			local a, b = from:Lerp(to, i / count), from:Lerp(to, (i + 1) / count)
+			local mid = (a + b) / 2
+			-- The ground steps up to the north, so each stretch stands on its own height.
+			local base = Layout.H + Layout.heightAt(mid.X, mid.Y)
+			local cf = CFrame.lookAt(Vector3.new(a.X, base, a.Y), Vector3.new(b.X, base, b.Y))
+			local span = (b - a).Magnitude
+			local function part(size: Vector3, offset: CFrame, color: Color3, material: Enum.Material, alpha: number, solid: boolean): Part
+				local p = Instance.new("Part")
+				p.Anchored = true
+				p.Size = size
+				p.CFrame = cf * offset
+				p.Color = color
+				p.Material = material
+				p.Transparency = alpha
+				p.CanCollide = solid
+				p.CanQuery = false
+				p.CanTouch = false
+				p.CastShadow = false
+				p.Parent = folder
+				return p
+			end
+			part(Vector3.new(1, 90, span + 0.4), CFrame.new(0, 25, -span / 2), WARD, Enum.Material.SmoothPlastic, 1, true)
+			part(Vector3.new(0.3, 9, span), CFrame.new(0, 4.5, -span / 2), WARD, Enum.Material.ForceField, 0.35, false)
+			part(Vector3.new(0.8, 11, 0.8), CFrame.new(0, 5, 0), Color3.fromRGB(62, 54, 74), Enum.Material.Wood, 0, false)
+			part(Vector3.new(1.3, 1.3, 1.3), CFrame.new(0, 11, 0), WARD, Enum.Material.Neon, 0, false)
+			if i % 4 == 1 then
+				local board = part(Vector3.new(0.3, 2, 14), CFrame.new(0, 10, -span / 2), Color3.fromRGB(36, 30, 52), Enum.Material.SmoothPlastic, 0.3, false)
+				for _, face in { Enum.NormalId.Left, Enum.NormalId.Right } do
+					local gui = Theme.make("SurfaceGui", { Face = face, SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud, PixelsPerStud = 30, Parent = board })
+					local label = Theme.text({ Text = name, Font = Theme.Bold, TextColor3 = Color3.fromRGB(224, 236, 255), Size = UDim2.fromScale(1, 1), Parent = gui })
+					label.TextScaled = true
+				end
+			end
+		end
+	end
+
+	Remotes.get("Profile").OnClientEvent:Connect(function(profile)
+		for _, land in Ranks.Lands do
+			local open = Ranks.open(land, profile)
+			if open and built[land.id] then
+				built[land.id]:Destroy()
+				built[land.id] = nil
+			elseif not open and not built[land.id] then
+				local folder = Instance.new("Folder")
+				folder.Name = "Ward_" .. land.id
+				local x0, x1, z0, z1 = table.unpack(land.box)
+				local label = `{land.name}: {land.why}`
+				local lo, hi = Layout.ValleyMin, Layout.ValleyMax
+				if x0 > lo.X then
+					segment(folder, Vector2.new(x0, z0), Vector2.new(x0, z1), label)
+				end
+				if x1 < hi.X then
+					segment(folder, Vector2.new(x1, z0), Vector2.new(x1, z1), label)
+				end
+				if z0 > lo.Z then
+					segment(folder, Vector2.new(x0, z0), Vector2.new(x1, z0), label)
+				end
+				if z1 < hi.Z then
+					segment(folder, Vector2.new(x0, z1), Vector2.new(x1, z1), label)
+				end
+				folder.Parent = Workspace
+				built[land.id] = folder
+			end
+		end
+	end)
+end
+
+-- Each dungeon has its own light and air, seen only while you are inside it.
+local function ambience()
+	local looks = {
+		crypt = { clock = 19.2, ambient = Color3.fromRGB(96, 78, 130), air = Color3.fromRGB(150, 118, 210), density = 0.38 },
+		archive = { clock = 20.4, ambient = Color3.fromRGB(72, 110, 122), air = Color3.fromRGB(78, 170, 178), density = 0.36 },
+		rootvault = { clock = 17.6, ambient = Color3.fromRGB(96, 120, 100), air = Color3.fromRGB(120, 168, 130), density = 0.36 },
+	}
+	-- The clock and haze are redrawn every frame by EffectsController, which reads them from
+	-- these attributes while you are inside.
+	local saved: any = nil
+	local function apply(id: string?)
+		local look = id and (looks :: any)[id]
+		local air = Lighting:FindFirstChildOfClass("Atmosphere")
+		Lighting:SetAttribute("DungeonClock", look and look.clock)
+		Lighting:SetAttribute("DungeonHaze", look and look.density)
+		if look and air then
+			saved = saved or { ambient = Lighting.Ambient, outdoor = Lighting.OutdoorAmbient, color = air.Color, decay = air.Decay }
+			Lighting.Ambient, Lighting.OutdoorAmbient = look.ambient, look.ambient
+			air.Color, air.Decay = look.air, look.ambient
+		elseif saved and air then
+			Lighting.Ambient, Lighting.OutdoorAmbient = saved.ambient, saved.outdoor
+			air.Color, air.Decay = saved.color, saved.decay
+			saved = nil
+		end
+	end
+	Remotes.get("MissionState").OnClientEvent:Connect(function(data)
+		apply(if data.active and data.inside then data.contract else nil)
+	end)
+end
+
 -- Great lanterns burn only on the screen of someone who has relit them.
 local function lanterns()
 	local lit: { [string]: boolean } = {}
@@ -222,6 +332,8 @@ end
 function WorldController.start()
 	homes()
 	lanterns()
+	wards()
+	ambience()
 	player.CameraMaxZoomDistance = 36
 	Players.PlayerAdded:Connect(watch)
 	for _, other in Players:GetPlayers() do
@@ -256,7 +368,7 @@ function WorldController.start()
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local target = root and ActorController.nearest(root.Position, 15)
 		if target then
-			local size = if target:GetAttribute("Kind") == "orin" then 11 else 5.5
+			local size = if target:GetAttribute("Boss") then 11 else 5.5
 			ring.Size = Vector3.new(0.05, size + math.sin(t * 6) * 0.3, size + math.sin(t * 6) * 0.3)
 			ring.CFrame = CFrame.new(target.Position + Vector3.new(0, 0.12, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 			ring.Transparency = 0.72
@@ -266,7 +378,7 @@ function WorldController.start()
 
 		local world = Workspace:FindFirstChild("LanternOath")
 		local town = world and world:FindFirstChild("Town")
-		for kind in Layout.Gates do
+		for _, kind in Contracts.Order do
 			local veil = veils[kind]
 			if not veil or not veil.Parent then
 				veil = town and town:FindFirstChild("Veil_" .. kind, true) :: BasePart?

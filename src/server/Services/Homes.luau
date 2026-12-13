@@ -142,7 +142,7 @@ local actions: { [string]: (Player, any) -> () } = {
 		end
 		local nowResting = not resting[player.UserId]
 		resting[player.UserId] = nowResting or nil
-		Spirits.holdAt(player, if nowResting then plot.cushion else nil, plot.cushionFace)
+		Spirits.holdAt(player, if nowResting then plot.cushion + Spirits.nestLift(entry.data.spiritKind) else nil, plot.cushionFace)
 		plot.prompts.cushion.ActionText = if nowResting then "Call your spirit" else "Let your spirit rest"
 		toast(player, `{entry.data.spiritName} {if nowResting then "curls up in the den." else "hops up and follows."}`)
 	end,
@@ -308,7 +308,7 @@ function Homes.start()
 			return
 		end
 		local lines = {}
-		for _, id in { "lantern", "sign", "seal" } do
+		for _, id in DenConfig.TrophyOrder do
 			if entry.data.trophies[id] then
 				local lore = DenConfig.Trophies[id].Lore:gsub("^Nera: ", "")
 				table.insert(lines, { "Surveyor Nera", lore })

@@ -593,12 +593,13 @@ local function startAmbience()
 		local air = Lighting:FindFirstChildOfClass("Atmosphere")
 		if air then
 			local haze = if place == "Rainwood" or place == "Old Bridge Gorge" or place == "rain" then 0.42 else 0.3
+			haze = Lighting:GetAttribute("DungeonHaze") or haze
 			air.Density += (haze - air.Density) * math.min(1, dt * 0.8)
 		end
 		wet += (goal - wet) * math.min(1, dt * 1.5)
 		dusk += ((if Workspace:GetAttribute("LanternNight") and area == "town" then 1 else 0) - dusk) * math.min(1, dt * 0.8)
 		if Workspace:FindFirstChild("LanternOath") then
-			Lighting.ClockTime = DAY + (NIGHT - DAY) * dusk
+			Lighting.ClockTime = Lighting:GetAttribute("DungeonClock") or DAY + (NIGHT - DAY) * dusk
 		end
 		rain.Rate = if wet > 0.05 then 650 * wet else 0
 		rainSound.Volume = 0.45 * wet
