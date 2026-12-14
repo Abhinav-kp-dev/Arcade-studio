@@ -14,6 +14,7 @@ local Layout = require(Shared.Layout)
 local Remotes = require(Shared.Remotes)
 local Swords = require(Shared.Config.Swords)
 local Swings = require(script.Parent.Parent.Visuals.Swings)
+local Slash = require(script.Parent.Parent.Visuals.Slash)
 
 local EffectsController = {}
 
@@ -100,6 +101,9 @@ end
 -- Swing animation: each sword has its own three moves, played over the walking animation.
 local JOINTS = { "RightShoulder", "RightElbow", "RightWrist", "LeftShoulder", "LeftElbow", "Waist", "Root" }
 
+-- Set by the HUD to count your blows.
+function EffectsController.onHit() end
+
 function EffectsController.swing(character: Model, style: string)
 	local info = Swords.get(character:GetAttribute("Sword"))
 	local index = tonumber(string.match(style, "^combo(%d)$"))
@@ -117,6 +121,13 @@ function EffectsController.swing(character: Model, style: string)
 			trail.Enabled = false
 		end)
 	end
+	-- the crescent of light, as the blade comes through
+	task.delay(duration * 0.42, function()
+		local hrp = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if hrp and character.Parent then
+			Slash.swing(hrp, name, info.trail, finisher)
+		end
+	end)
 	-- Heavier swords cut the air lower.
 	EffectsController.sound("Slash", 0.5, if style == "ash" then 0.75 else math.clamp(0.42 / info.cooldown, 0.72, 1.35) * (if finisher then 0.88 else 1))
 	if style == "ash" then
@@ -184,7 +195,22 @@ local function afterimage(character: Model, color: Color3)
 	end
 end
 
+-- A somersault, seen on whoever dodges or jumps twice.
+function EffectsController.flip(character: Model)
+	swings[character] = { move = Swings.get("roll"), start = os.clock(), duration = 0.38, used = {} }
+end
+
 function EffectsController.dash(character: Model, style: string)
+	if style == "jump" then
+		EffectsController.flip(character)
+		local hrp = character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if hrp then
+			Slash.ring(hrp.Position, Color3.fromRGB(214, 236, 255), 6, 0.3)
+		end
+		return
+	elseif style == "dodge" then
+		EffectsController.flip(character)
+	end
 	EffectsController.sound("Dodge", 0.5, if style == "reed" then 1.4 else 1.1)
 	afterimage(character, if style == "reed" then Color3.fromRGB(130, 240, 170) else Color3.fromRGB(150, 200, 255))
 end
@@ -447,7 +473,31 @@ local function onFx(data)
 		particles(data.position - Vector3.new(0, 1.5, 0), Color3.fromRGB(180, 225, 255), 14, "rbxasset://textures/particles/sparkles_main.dds", 0.9, 16)
 		if data.by == player.UserId then
 			EffectsController.sound("Hit", 0.35, 1.3)
-			EffectsController.shake(0.25)
+			EffectsController.shake(0.3)
+			local character = player.Character
+			local colour = Swords.get(character and character:GetAttribute("Sword")).trail
+			Slash.star(data.position - Vector3.new(0, 1.5, 0), colour, 3.4)
+			-- the blade bites: your swing holds still for an instant
+			local swinging = character and swings[character]
+			if swinging and os.clock() - (swinging.held or 0) > 0.2 then
+				swinging.held = os.clock()
+				swinging.start += 0.07
+			end
+			EffectsController.onHit()
+		end
+	elseif kind == "oath" then
+		local character = characterOf(data.userId)
+		local hrp = character and character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if hrp then
+			local colour = Swords.get((character :: Model):GetAttribute("Sword")).trail
+			Slash.burst(hrp, colour)
+			floatText(hrp.Position + Vector3.new(0, 5, 0), "OATH BURST!", Color3.fromRGB(255, 214, 110), 3)
+			if data.userId == player.UserId then
+				vignette(Color3.fromRGB(255, 190, 70), 0.3)
+				EffectsController.shake(1.3)
+				EffectsController.sound("Rumble", 0.8, 1.3)
+				EffectsController.sound("Victory", 0.5, 1.2)
+			end
 		end
 	elseif kind == "swing" or kind == "dash" then
 		if data.userId ~= player.UserId then
@@ -471,6 +521,18 @@ local function onFx(data)
 		end
 	elseif kind == "burst" then
 		particles(data.position, data.color, 45, "rbxasset://textures/particles/sparkles_main.dds", 1.4, 18)
+	elseif kind == "enrage" then
+		-- a boss's last stand
+		particles(data.position, Color3.fromRGB(255, 80, 60), 70, "rbxasset://textures/particles/sparkles_main.dds", 1.6, 26)
+		EffectsController.shake(0.9)
+		EffectsController.sound("Rumble", 0.8, 0.9)
+		floatText(data.position + Vector3.new(0, 4, 0), "LAST STAND", Color3.fromRGB(255, 110, 90), 2.6)
+	elseif kind == "outfit" then
+		-- someone changed clothes: a swirl of the new colour
+		for i = 0, 2 do
+			task.delay(i * 0.08, particles, data.position + Vector3.new(0, i * 1.6 - 1.5, 0), data.color, 16, "rbxasset://textures/particles/sparkles_main.dds", 1.1, 9)
+		end
+		EffectsController.sound("Chime", 0.6, 1.2)
 	elseif kind == "shake" then
 		EffectsController.shake(data.amount)
 	elseif kind == "sound" then

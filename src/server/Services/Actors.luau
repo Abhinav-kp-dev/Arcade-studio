@@ -8,6 +8,8 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Balance = require(Shared.Config.Balance)
 local Remotes = require(Shared.Remotes)
+local Wardrobe = require(script.Parent.Wardrobe)
+local Bounties = require(script.Parent.Bounties)
 local Layout = require(Shared.Layout)
 local World = require(script.Parent.WorldService)
 local Footing = require(script.Parent.Footing)
@@ -39,7 +41,8 @@ function Actors.hurt(player: Player, amount: number)
 		Remotes.get("Fx"):FireClient(player, { kind = "dodged" })
 		return
 	end
-	humanoid:TakeDamage(amount)
+	humanoid:TakeDamage(amount * (1 - Wardrobe.stats(player).defense))
+	Wardrobe.struck(player)
 	Remotes.get("Fx"):FireClient(player, { kind = "hurt" })
 end
 
@@ -91,6 +94,7 @@ function Actors.spawn(kind: string, position: Vector3, options: { [string]: any 
 	if cfg.Boss then
 		root:SetAttribute("Boss", true)
 	end
+	root:SetAttribute("Level", cfg.Level)
 	root.Parent = World.Actors
 
 	local actor = {
@@ -144,6 +148,9 @@ function Actors.damage(actor, amount: number, stagger: number, by: Player?)
 	-- Practice dummies take hits forever.
 	if actor.kind == "dummy" then
 		actor.root:SetAttribute("HitAt", now())
+		if by then
+			Bounties.record(by, "strike", "dummy")
+		end
 		return math.floor(amount)
 	end
 	if actor.state == "staggered" then
@@ -162,6 +169,13 @@ function Actors.damage(actor, amount: number, stagger: number, by: Player?)
 	actor.root:SetAttribute("Health", actor.health)
 	actor.root:SetAttribute("HitAt", now())
 
+	-- Every dungeon boss has a last stand below a quarter of its health.
+	if actor.cfg.Boss and not actor.cfg.Kneels and not actor.enraged and actor.health > 0 and actor.health < actor.maxHealth / 4 then
+		actor.enraged = true
+		actor.root:SetAttribute("Enraged", true)
+		Remotes.fxNear(actor.root.Position, { kind = "enrage", position = actor.root.Position + Vector3.new(0, 5, 0), name = actor.cfg.Name }, 220)
+	end
+
 	if actor.health <= 0 then
 		actor.alive = false
 		active[actor] = nil
@@ -172,6 +186,9 @@ function Actors.damage(actor, amount: number, stagger: number, by: Player?)
 		end)
 		if actor.onDeath then
 			task.spawn(actor.onDeath, actor)
+		end
+		for player in actor.hitters or {} do
+			task.spawn(Bounties.record, player, "kill", actor.kind)
 		end
 		return amount
 	end
@@ -432,6 +449,10 @@ local function startAttack(actor, target)
 	if cfg.Resets and actor.phase > 1 then
 		attack.windup *= 0.9
 	end
+	if actor.enraged then
+		attack.windup *= 0.85
+		attack.recover *= 0.8
+	end
 
 	actor.attack = attack
 	actor.root.CFrame = CFrame.lookAt(pos, pos + dir)
@@ -516,6 +537,8 @@ local function step(actor, dt: number)
 		-- A dungeon boss with nobody left standing recovers, so it cannot be worn down by falling.
 		if actor.cfg.Resets and actor.health < actor.maxHealth then
 			actor.health, actor.stagger = actor.maxHealth, 0
+			actor.enraged = nil -- the last stand is earned again
+			actor.root:SetAttribute("Enraged", nil)
 			actor.root:SetAttribute("Health", actor.health)
 			actor.root:SetAttribute("Stagger", 0)
 		end
@@ -545,7 +568,7 @@ local function step(actor, dt: number)
 	end
 
 	local wantsMove = bestDist > attackRange - 1.5 or (keep ~= nil and bestDist < keep)
-	move(actor, if wantsMove then goal else pos, actor.cfg.Speed, dt, best.position)
+	move(actor, if wantsMove then goal else pos, actor.cfg.Speed * (if actor.enraged then 1.25 else 1), dt, best.position)
 	local state = if wantsMove then "move" else "idle"
 	if actor.state ~= state then
 		setState(actor, state)

@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Bounties = require(Shared.Config.Bounties)
 local Contracts = require(Shared.Config.Contracts)
 local DenConfig = require(Shared.Config.Den)
 local Maps = require(Shared.Config.Maps)
@@ -24,6 +25,8 @@ local Theme = require(UI.Theme)
 local Icons = require(UI.Icons)
 local AbilityBar = require(UI.AbilityBar)
 local ForgeUI = require(UI.Forge)
+local Outfits = require(Shared.Config.Outfits)
+local WardrobeUI = require(UI.Wardrobe)
 local ActorController = require(script.Parent.ActorController)
 local InputController = require(script.Parent.InputController)
 local EffectsController = require(script.Parent.EffectsController)
@@ -172,11 +175,54 @@ local function selectFirst(object: GuiObject)
 	end
 end
 
+local RANK_COLOR = { E = C(168, 162, 150), D = C(120, 200, 120), C = C(100, 190, 240), B = C(236, 110, 100) }
 local KIND_COLOR = { rain = C(70, 130, 190), marker = C(80, 150, 100), warden = C(180, 70, 70) }
 
-local function openBoard(contracts)
+-- The repeatable jobs for your rank, under the contracts.
+local function bountyRows(list: Instance, bounties: { any }, order: number)
+	local holding = 0
+	for _, info in bounties do
+		if info.progress then
+			holding += 1
+		end
+	end
+	local head = row(list, 34, order)
+	text({ Text = `Bounties for your rank   ({holding}/{Bounties.Limit} held)`, Font = Theme.Bold, TextSize = 15, TextColor3 = Theme.Gold, TextXAlignment = Left, Position = UDim2.fromOffset(14, 7), Size = UDim2.new(1, -20, 0, 20), ZIndex = 13, Parent = head })
+	-- held ones first, then the highest rank you can take
+	table.sort(bounties, function(a, b)
+		if (a.progress ~= nil) ~= (b.progress ~= nil) then
+			return a.progress ~= nil
+		end
+		return table.find(Bounties.Order, a.id) :: number > table.find(Bounties.Order, b.id) :: number
+	end)
+	for i, info in bounties do
+		local r = row(list, 62, order + i)
+		local color = RANK_COLOR[info.rank] or Theme.Raised
+		make("TextLabel", { Text = info.rank, Font = Theme.Heavy, TextSize = 15, TextColor3 = C(30, 24, 40), BackgroundColor3 = color, Position = UDim2.fromOffset(10, 19), Size = UDim2.fromOffset(24, 24), BorderSizePixel = 0, ZIndex = 13, Parent = r }, { Theme.corner(6) })
+		text({ Text = info.title, Font = Theme.Bold, TextSize = 16, TextColor3 = Theme.Gold, TextXAlignment = Left, Position = UDim2.fromOffset(44, 7), Size = UDim2.new(1, -180, 0, 20), ZIndex = 13, Parent = r })
+		local goal = if info.progress then `{info.goal}:  {info.progress}/{info.count}` else `{info.goal} ({info.count})`
+		text({ Text = goal, TextSize = 12, TextColor3 = if info.progress then C(150, 220, 140) else Theme.Cream, TextXAlignment = Left, Position = UDim2.fromOffset(44, 27), Size = UDim2.new(1, -180, 0, 16), ZIndex = 13, Parent = r })
+		text({ Text = `{info.coin} coin    ★ {info.reputation}`, TextSize = 12, TextColor3 = Theme.Muted, TextXAlignment = Left, Position = UDim2.fromOffset(44, 43), Size = UDim2.new(1, -180, 0, 14), ZIndex = 13, Parent = r })
+		local label, tint, action = "Take", C(176, 118, 52), "bounty"
+		if info.progress then
+			label, tint, action = "Drop", C(130, 70, 78), "dropBounty"
+		elseif info.wait > 0 then
+			label, tint, action = `Back in {math.ceil(info.wait / 60)}m`, C(66, 62, 82), ""
+		elseif holding >= Bounties.Limit then
+			tint = C(90, 80, 76)
+		end
+		button({ Text = label, BackgroundColor3 = tint, Size = UDim2.fromOffset(108, 36), Position = UDim2.new(1, -120, 0.5, -18), ZIndex = 13, Parent = r }, function()
+			if action ~= "" then
+				send("Board", action, info.id)
+			end
+		end)
+	end
+end
+
+local function openBoard(contracts, bounties)
 	local rank = profile and profile.rank or "E"
-	local list = window("Guild contracts", `Your rank: {rank}. Each squad gets its own path, so nobody has to wait.`, 500)
+	local power = if profile then Outfits.power(profile, Swords.get(profile.sword).damage) else 200
+	local list = window("Guild contracts", `Your rank: {rank}  •  your power: {power}. Each squad gets its own path.`, 500)
 	-- What stands between you and the next rank.
 	local step = Ranks.Ladder[rank]
 	if step then
@@ -186,6 +232,9 @@ local function openBoard(contracts)
 			local info = (Contracts :: any)[id]
 			local done = profile ~= nil and profile.completed[id] ~= nil
 			local note = if not info.Dungeon then "guild contract" elseif profile and Maps.owned(id, profile) then "dungeon, map in hand" else "dungeon, Wickrest Goods has the map"
+			if info.Power then
+				note ..= `, power {info.Power}`
+			end
 			text({ Text = `{if done then "✓" else "○"}  {info.Title}   ({note})`, TextSize = 13, TextColor3 = if done then C(150, 220, 140) else Theme.Cream, TextXAlignment = Left, Position = UDim2.fromOffset(18, 8 + i * 20), Size = UDim2.new(1, -24, 0, 18), ZIndex = 13, Parent = path })
 		end
 	end
@@ -209,6 +258,8 @@ local function openBoard(contracts)
 			selectFirst(b)
 		end
 	end
+	hud.board = { contracts = contracts, list = list }
+	bountyRows(list, table.clone(bounties or {}), 100)
 end
 
 local function openParty()
@@ -447,6 +498,25 @@ local function popup(position: UDim2, anchor: Vector2, size: UDim2, lifetime: nu
 	return frame
 end
 
+-- A boss's name sweeping across the screen as the fight begins.
+local function bossCard(name: string, level: number?)
+	local card = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(-0.6, 0.3), Size = UDim2.new(1, 0, 0, 96), BackgroundColor3 = C(12, 8, 20), BackgroundTransparency = 0.25, BorderSizePixel = 0, ZIndex = 8, Parent = screen }, {
+		make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, 0), NumberSequenceKeypoint.new(0.75, 0), NumberSequenceKeypoint.new(1, 1) }) }),
+	})
+	for _, y in { 0, 93 } do
+		make("Frame", { Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 3), BackgroundColor3 = Theme.Gold, BorderSizePixel = 0, ZIndex = 9, Parent = card }, {
+			make("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.5, 0), NumberSequenceKeypoint.new(1, 1) }) }),
+		})
+	end
+	text({ Text = string.upper(name), Font = Theme.Title, TextSize = 46, TextColor3 = C(255, 236, 200), TextStrokeTransparency = 0.2, TextWrapped = false, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 52), ZIndex = 9, Parent = card })
+	text({ Text = if level then `LEVEL {level}  •  BOSS` else "BOSS", Font = Theme.Heavy, TextSize = 16, TextColor3 = Theme.Red, TextStrokeTransparency = 0.4, Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 22), ZIndex = 9, Parent = card })
+	tween(card, 0.35, { Position = UDim2.fromScale(0.5, 0.3) }, Enum.EasingStyle.Quart)
+	task.delay(2.3, function()
+		tween(card, 0.3, { Position = UDim2.fromScale(1.6, 0.3) }, Enum.EasingStyle.Quart, Enum.EasingDirection.In)
+		task.delay(0.35, card.Destroy, card)
+	end)
+end
+
 local function reward(data)
 	EffectsController.sound("Chime", 0.8)
 	local frame = popup(UDim2.fromScale(0.5, 0.4), Vector2.new(0.5, 0.5), UDim2.fromOffset(440, 230), 9)
@@ -532,7 +602,9 @@ end
 -- A surveyor's chart, drawn with plain frames: north is up, and the red circle is where to search.
 local function openMap(id: string)
 	local info = Maps.Info[id]
-	local list = window((Contracts :: any)[id].Title, "North is up. The door lies somewhere inside the red circle.", 560)
+	local wanted = (Contracts :: any)[id].Power
+	local mine = if profile then Outfits.power(profile, Swords.get(profile.sword).damage) else 200
+	local list = window((Contracts :: any)[id].Title, `The door lies inside the red circle.  Power wanted: {wanted or "any"}  (yours {mine})`, 560)
 	-- the chart shrinks with the window, so it and the clue are both in view on a phone
 	local H = math.clamp((list.Parent :: GuiObject).Size.Y.Offset - 90 - 86, 190, 374)
 	local W = math.floor(H * 0.8)
@@ -579,6 +651,20 @@ end
 local function openShop(id: string)
 	local shop = ShopConfig.Shops[id]
 	if not profile or not shop then
+		return
+	end
+	if id == "boutique" then
+		-- keep your place in the list when it is redrawn after buying or mending
+		local before = modal and modal:FindFirstChildWhichIsA("ScrollingFrame", true)
+		local at = if hud.shopOpen == id and before then before.CanvasPosition else Vector2.zero
+		WardrobeUI.open(window, row, profile, selectFirst)
+		hud.shopOpen = id
+		task.defer(function()
+			local after = modal and modal:FindFirstChildWhichIsA("ScrollingFrame", true)
+			if after then
+				after.CanvasPosition = at
+			end
+		end)
 		return
 	end
 	if id == "smith" then
@@ -791,6 +877,33 @@ local function buildBottom()
 	end
 	hud.rep = rep
 	rep(0)
+	-- the oath meter: blows fill it, and a full one turns your third blow into a burst
+	local oathTrack, oath = bar(holder, UDim2.fromOffset(20, 40), UDim2.new(1, -40, 0, 4), Theme.Gold)
+	oathTrack.BackgroundTransparency = 0.4
+	hud.oath = oath
+	hud.oathReady = text({ Text = "OATH BURST READY", Font = Theme.Heavy, TextSize = 13, TextColor3 = C(255, 220, 120), TextStrokeTransparency = 0.2, TextWrapped = false, Position = UDim2.fromOffset(0, -16), Size = UDim2.new(1, 0, 0, 16), Visible = false, Parent = holder })
+	oath(0)
+	local count = text({ Text = "", Font = Theme.Heavy, TextSize = 34, TextColor3 = C(255, 232, 150), TextStrokeTransparency = 0.1, TextWrapped = false, AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -24, 0.34, 0), Size = UDim2.fromOffset(220, 40), TextXAlignment = Enum.TextXAlignment.Right, Visible = false, Parent = screen })
+	local pop = make("UIScale", { Parent = count })
+	local hits, last = 0, 0
+	EffectsController.onHit = function()
+		hits = if os.clock() - last < 2.4 then hits + 1 else 1
+		last = os.clock()
+		if hits < 2 then
+			count.Visible = false
+			return
+		end
+		count.Text = `{hits} HITS!`
+		count.TextColor3 = if hits >= 20 then C(255, 130, 90) elseif hits >= 10 then C(255, 186, 90) else C(255, 232, 150)
+		count.Visible = true
+		pop.Scale = 1.5
+		tween(pop, 0.18, { Scale = 1 }, Enum.EasingStyle.Back)
+		task.delay(2.4, function()
+			if os.clock() - last >= 2.35 then
+				count.Visible = false
+			end
+		end)
+	end
 
 	local frame = AbilityBar.create(screen, {
 		attack = InputController.attack, dodge = InputController.dodge, reed = InputController.reed,
@@ -870,6 +983,10 @@ local function update()
 		hud.healthText.Text = `{math.ceil(humanoid.Health)} / {math.floor(humanoid.MaxHealth)}`
 	end
 
+	local oath = (player:GetAttribute("Oath") or 0) / 100
+	hud.oath(oath)
+	hud.oathReady.Visible = oath >= 1 and math.sin(os.clock() * 7) > -0.6
+
 	local combo = InputController.combo()
 	for i, pip in hud.pips do
 		pip.BackgroundColor3 = if i <= combo then Theme.Gold else Theme.Ink
@@ -891,7 +1008,16 @@ local function update()
 	if showBoss and boss then
 		local staggered = boss:GetAttribute("State") == "staggered"
 		local name = boss:GetAttribute("DisplayName")
-		hud.bossName.Text = if staggered then `{name}  •  STAGGERED` else name
+		local level = boss:GetAttribute("Level")
+		local title = if level then `Lv.{level}  {name}` else name
+		if boss:GetAttribute("Enraged") then
+			title ..= "  •  LAST STAND"
+		end
+		hud.bossName.Text = if staggered then `{title}  •  STAGGERED` else title
+		if hud.announced ~= boss then
+			hud.announced = boss
+			bossCard(name, level)
+		end
 		hud.bossHealth(boss:GetAttribute("Health") / boss:GetAttribute("MaxHealth"))
 		hud.bossGuard(if staggered then 0 else 1 - boss:GetAttribute("Stagger") / boss:GetAttribute("MaxStagger"))
 	end
@@ -984,6 +1110,7 @@ function UIController.start()
 		local done, total, nextRank = rankProgress(data)
 		hud.rep(done / total)
 		InputController.tonics = data.tonics or 0
+		InputController.outfitSpeed(Outfits.stats(data).speed)
 		AbilityBar.count("tonic", InputController.tonics)
 		ForgeUI.update(data)
 		if hud.denOpen and modal then
@@ -1021,7 +1148,20 @@ function UIController.start()
 		elseif data.kind == "reward" then
 			reward(data)
 		elseif data.kind == "board" then
-			openBoard(data.contracts)
+			openBoard(data.contracts, data.bounties)
+		elseif data.kind == "bounties" then
+			-- redraw the open board where you left it
+			if hud.board and hud.board.list:IsDescendantOf(screen) then
+				local at = hud.board.list.CanvasPosition
+				openBoard(hud.board.contracts, data.bounties)
+				local list = hud.board.list
+				task.defer(function()
+					list.CanvasPosition = at
+				end)
+			end
+		elseif data.kind == "bounty" then
+			UIController.toast(`Bounty complete: {data.title}.  +{data.coin} coin, +{data.reputation} reputation`)
+			EffectsController.sound("Victory", 0.7)
 		elseif data.kind == "den" then
 			openDen()
 		elseif data.kind == "shop" then

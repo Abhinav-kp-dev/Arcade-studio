@@ -158,6 +158,15 @@ local styles = {
 			P(V(0.4, 1.3, 0.12), CFrame.new(-0.4, 1.2, 0.6) * CFrame.Angles(0.3, 0, -0.2), C(220, 66, 58), FABRIC),
 		})
 	end,
+	lumi = function()
+		local hair, ribbon = C(236, 130, 176), C(255, 214, 110)
+		return addParts(humanoid(C(240, 200, 164), C(112, 92, 200), C(246, 238, 220), hair, C(72, 62, 104)), "head", {
+			P(V(0.5, 0.5, 0.5), V(-0.62, 1.05, 0.15), hair, FABRIC, { shape = BALL }),
+			P(V(0.5, 0.5, 0.5), V(0.62, 1.05, 0.15), hair, FABRIC, { shape = BALL }),
+			P(V(0.5, 0.22, 0.16), CFrame.new(-0.55, 1.2, -0.15) * CFrame.Angles(0, 0, 0.4), ribbon, FABRIC),
+			P(V(0.5, 0.22, 0.16), CFrame.new(0.55, 1.2, -0.15) * CFrame.Angles(0, 0, -0.4), ribbon, FABRIC),
+		})
+	end,
 	nera = function()
 		return addParts(humanoid(C(232, 190, 150), C(60, 104, 90), C(228, 214, 176), C(140, 84, 50), C(60, 56, 70)), "head", {
 			P(V(0.32, 0.26, 0.06), V(-0.24, 0.62, -0.55), C(150, 220, 240), Enum.Material.Glass, { alpha = 0.4 }),

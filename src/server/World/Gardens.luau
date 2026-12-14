@@ -10,6 +10,7 @@ local Kit = require(script.Parent.Kit)
 local Scenery = require(script.Parent.Scenery)
 local Ground = require(script.Parent.Ground)
 local Stonework = require(script.Parent.Stonework)
+local Charm = require(script.Parent.Charm)
 
 local Gardens = {}
 
@@ -19,6 +20,7 @@ local C = Color3.fromRGB
 local V = Vector3.new
 local CF, A = CFrame.new, CFrame.Angles
 local MAT = Enum.Material
+local VERMILION, VERMILION_DARK = C(206, 62, 44), C(150, 38, 34)
 
 local function at(x: number, y: number, z: number): Vector3
 	return V(x, H + y, z)
@@ -131,6 +133,7 @@ local function blossom(s, folder: Instance, position: Vector3, scale: number, rn
 		end
 	end
 	Scenery.solid(folder, CF(position + V(0, 3, 0) * scale), V(2, 6, 2) * scale)
+	Charm.motes(folder, position + V(0, 9, 0) * scale, V(9, 2, 9) * scale, C(255, 186, 214), 3, -1.8, 8, 0.34)
 	for _ = 1, 22 do
 		local petal = position + V(rng:NextNumber(-6, 6), 0.06, rng:NextNumber(-6, 6)) * scale
 		if not inPond(petal.X, petal.Z, 0) then
@@ -169,9 +172,9 @@ local function bridge(s, folder: Instance)
 		s.solid(V(8, 0.6, length + 0.12), run * CF(0, -0.25, 0), s.shade(look.wood, 0.1), MAT.WoodPlanks)
 		for _, side in { -4.15, 4.15 } do
 			-- the beam under the edge, the handrail, and an unseen rail to lean on
-			s.part(V(0.5, 1.3, length + 0.15), run * CF(side, -0.6, 0), look.dark, MAT.Wood)
-			s.part(V(0.45, 0.4, length + 0.15), run * CF(side, 3.1, 0), look.wood, MAT.Wood)
-			s.part(V(0.2, 0.2, length + 0.15), run * CF(side, 1.6, 0), look.wood, MAT.Wood)
+			s.part(V(0.5, 1.3, length + 0.15), run * CF(side, -0.6, 0), VERMILION_DARK, MAT.Wood)
+			s.part(V(0.45, 0.4, length + 0.15), run * CF(side, 3.1, 0), VERMILION, MAT.SmoothPlastic)
+			s.part(V(0.2, 0.2, length + 0.15), run * CF(side, 1.6, 0), VERMILION, MAT.SmoothPlastic)
 			local stop = s.solid(V(0.4, 3, length), run * CF(side, 1.6, 0), look.wood)
 			stop.Transparency = 1
 			stop.CastShadow = false
@@ -179,7 +182,7 @@ local function bridge(s, folder: Instance)
 	end
 	for i = 0, N, 2 do
 		for _, side in { -4.15, 4.15 } do
-			s.part(V(0.55, 3.6, 0.55), CF(point(i, BRIDGE_X + side, 1.5)), look.wood, MAT.Wood)
+			s.part(V(0.55, 3.6, 0.55), CF(point(i, BRIDGE_X + side, 1.5)), VERMILION, MAT.SmoothPlastic)
 			s.part(V(0.8, 0.35, 0.8), CF(point(i, BRIDGE_X + side, 3.45)), look.gold, MAT.Metal)
 		end
 	end
@@ -440,18 +443,28 @@ function Gardens.build(parent: Instance): any
 	local look = s.theme
 	terrain()
 
-	-- the gate from the village
+	-- the gate from the village: a tall red gate whose top beam lifts at the ends
 	for _, x in { 63, 81 } do
-		s.solid(V(2.6, 11, 2.6), CF(at(x, 5.5, 162)), look.stone, MAT.Cobblestone)
-		s.part(V(3.4, 0.8, 3.4), CF(at(x, 11.4, 162)), look.light, MAT.Slate)
-		s.part(V(3.6, 1, 3.6), CF(at(x, 0.5, 162)), look.dark, MAT.Slate)
-		s.hanging(at(x + (if x < 72 then 2.4 else -2.4), 9.4, 162), 0.6, true)
-		s.ivy(CF(at(x, 11, 160.6)), 2.4, 7, 16)
+		s.solid(V(3.2, 1.4, 3.2), CF(at(x, 0.7, 162)), look.stone, MAT.Cobblestone)
+		local post = s.solid(V(13, 1.7, 1.7), CF(at(x, 7.5, 162)) * A(0, 0, math.pi / 2), VERMILION, MAT.SmoothPlastic)
+		post.Shape = Enum.PartType.Cylinder
+		s.part(V(2.2, 0.7, 2.2), CF(at(x, 1.7, 162)), C(46, 40, 48), MAT.Slate)
+		Charm.motes(folder, at(x, 1, 162), V(3, 1, 3), C(255, 214, 140), 2, 1.5, 4, 0.3)
 	end
-	s.gable(CF(at(72, 11.8, 162)), 24, 5, 2)
-	local board = s.part(V(14, 2.6, 0.5), CF(at(72, 10.6, 160.9)), look.wood, MAT.WoodPlanks)
+	s.part(V(23, 1, 1), CF(at(72, 11.2, 162)), VERMILION, MAT.SmoothPlastic)
+	s.part(V(20, 1.1, 1.5), CF(at(72, 14, 162)), VERMILION, MAT.SmoothPlastic)
+	s.part(V(20.6, 0.6, 2), CF(at(72, 14.85, 162)), C(46, 40, 48), MAT.Slate)
+	for _, side in { -1, 1 } do
+		local tip = CF(at(72 + side * 11.6, 14.5, 162)) * A(0, 0, side * 0.26)
+		s.part(V(4.2, 1.1, 1.5), tip, VERMILION, MAT.SmoothPlastic)
+		s.part(V(4.6, 0.6, 2), tip * CF(0, 0.85, 0), C(46, 40, 48), MAT.Slate)
+	end
+	local board = s.part(V(11, 2, 0.6), CF(at(72, 12.6, 161.3)), C(46, 40, 48), MAT.WoodPlanks)
 	Kit.sign(board, "LANTERN GARDENS", Enum.NormalId.Front)
-	s.emblem(CF(at(72, 14.6, 160.6)), 2.6)
+	for _, x in { 66, 78 } do
+		s.part(V(0.1, 0.9, 0.1), CF(at(x, 10.3, 162)), C(46, 40, 48), MAT.Fabric)
+		Scenery.paperLantern(folder, CF(at(x, 8.6, 162)), 1.1)
+	end
 
 	bridge(s, folder)
 	jetty(s, folder)
@@ -462,6 +475,10 @@ function Gardens.build(parent: Instance): any
 	picnic(s, folder, 34, 184, C(74, 108, 160), -0.2)
 	picnic(s, folder, 138, 290, C(96, 138, 76), 0.1)
 	swings(s, folder)
+
+	for _, v in { { 118, 232 }, { 96, 242 }, { 142, 222 }, { 34, 236 }, { 150, 286 } } do
+		Charm.motes(folder, at(v[1], 3, v[2]), V(34, 5, 34), C(214, 255, 140), 4, 0.5, 6, 0.3)
+	end
 
 	-- benches looking over the water
 	local middle = at(118, 0, 232)
@@ -476,7 +493,7 @@ function Gardens.build(parent: Instance): any
 		flowerbed(s, at(v[1], 0, v[2]), rng)
 	end
 	for _, v in { { 64, 192 }, { 64, 228 }, { 64, 272 }, { 104, 186 }, { 134, 186 }, { 178, 186 }, { 178, 230 }, { 178, 280 }, { 90, 280 }, { 148, 280 }, { 46, 214 }, { 46, 250 } } do
-		Scenery.lantern(folder, at(v[1], 0, v[2]), true)
+		Scenery.stoneLantern(folder, at(v[1], 0, v[2]))
 	end
 	for _ = 1, 260 do
 		local x, z = rng:NextNumber(8, 192), rng:NextNumber(168, 294)

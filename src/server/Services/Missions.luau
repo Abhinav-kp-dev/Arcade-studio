@@ -6,6 +6,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Contracts = require(Shared.Config.Contracts)
+local Outfits = require(Shared.Config.Outfits)
+local Swords = require(Shared.Config.Swords)
 local GameConfig = require(Shared.Config.GameConfig)
 local Layout = require(Shared.Layout)
 local Ranks = require(Shared.Config.Ranks)
@@ -18,6 +20,7 @@ local Actors = require(Services.Actors)
 local Spirits = require(Services.Spirits)
 local Parties = require(Services.Parties)
 local PlayerData = require(Services.PlayerData)
+local Bounties = require(script.Parent.Bounties)
 local Combat = require(Services.Combat)
 local Kit = require(Services.Parent.World.Kit)
 
@@ -315,6 +318,7 @@ local function reward(run)
 			end
 			promoted = Ranks.promote(data)
 		end)
+		Bounties.record(player, "clear", run.id)
 		Remotes.get("Fx"):FireClient(player, {
 			kind = "reward", title = info.Title, coin = coin, reputation = rep,
 			trophy = if first then info.Trophy else nil, promoted = promoted, dungeon = info.Dungeon, loot = info.Loot,
@@ -374,6 +378,17 @@ local function accept(player: Player, id: string)
 	if dungeon and not Maps.owned(id, PlayerData.get(player).data) then
 		toast(player, "The seal does not stir. Buy the map to this place at Wickrest Goods first.")
 		return
+	end
+	-- a word of warning, not a lock: you may still walk in underpowered
+	local wanted = Contracts[id].Power
+	if wanted then
+		for _, member in Parties.members(player) do
+			local entry = PlayerData.get(member)
+			local mine = entry and Outfits.power(entry.data, Swords.get(entry.data.sword).damage)
+			if mine and mine < wanted then
+				toast(member, `This wants power {wanted}; yours is {mine}. Brann and Lumi can help.`)
+			end
+		end
 	end
 	local roster, count = {}, 0
 	for _, member in Parties.members(player) do
@@ -454,7 +469,7 @@ local function sendBoard(player: Player)
 			done = entry ~= nil and entry.data.completed[id] ~= nil,
 		})
 	end
-	Remotes.get("Fx"):FireClient(player, { kind = "board", contracts = list })
+	Remotes.get("Fx"):FireClient(player, { kind = "board", contracts = list, bounties = Bounties.board(player) })
 end
 
 local function nearBoard(player: Player): boolean

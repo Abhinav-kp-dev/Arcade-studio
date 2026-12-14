@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Layout = require(ReplicatedStorage:WaitForChild("Shared").Layout)
 local Kit = require(script.Parent.Kit)
 local Craft = require(script.Parent.Craft)
+local Scenery = require(script.Parent.Scenery)
 
 local Cottage = {}
 
@@ -277,16 +278,7 @@ function Cottage.build(model: Instance, cf: CFrame, index: number): ({ BasePart 
 		deco(CF(lx, 7.72 + math.sin(angle) * 0.42, FRONT - 0.98 + math.cos(angle) * 0.42) * ANG(angle, 0, 0), V(0.14, 0.3, 0.14), IRON, METAL)
 	end
 	deco(CF(lx, 8.05, lz), V(0.14, 0.45, 0.14), IRON, METAL)
-	local glass = deco(CF(lx, 6.9, lz), V(0.85, 1.15, 0.85), AMBER, NEON)
-	for _, x in { -0.47, 0.47 } do
-		for _, z in { -0.47, 0.47 } do
-			deco(CF(lx + x, 6.9, lz + z), V(0.13, 1.25, 0.13), IRON, METAL)
-		end
-	end
-	deco(CF(lx, 7.6, lz), V(1.3, 0.22, 1.3), IRON, METAL)
-	deco(CF(lx, 7.83, lz), V(0.75, 0.26, 0.75), IRON, METAL)
-	deco(CF(lx, 6.22, lz), V(1.1, 0.2, 1.1), IRON, METAL)
-	deco(CF(lx, 6.0, lz), V(0.4, 0.26, 0.4), IRON, METAL)
+	local glass = Scenery.paperLantern(model, cf * CF(lx, 6.65, lz), 0.78)
 	Kit.light(glass, C(255, 184, 96), 14, 0.9)
 
 	------------------------------------------------------------ bay window and flower box

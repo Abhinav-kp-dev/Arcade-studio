@@ -89,6 +89,47 @@ local function playAt(root: BasePart, id: string, speed: number, volume: number)
 	game:GetService("Debris"):AddItem(sound, 3)
 end
 
+-- What drifts off each creature, by where it comes from.
+local AURAS: { [string]: { color: Color3, texture: string, rise: number } } = {
+	husk = { color = Color3.fromRGB(255, 146, 70), texture = "rbxasset://textures/particles/fire_main.dds", rise = 3 },
+	blot = { color = Color3.fromRGB(170, 104, 235), texture = "rbxasset://textures/particles/smoke_main.dds", rise = 2 },
+	stoneling = { color = Color3.fromRGB(100, 180, 255), texture = "rbxasset://textures/particles/fire_main.dds", rise = 3 },
+	bellbat = { color = Color3.fromRGB(100, 180, 255), texture = "rbxasset://textures/particles/sparkles_main.dds", rise = -1 },
+	bellkeeper = { color = Color3.fromRGB(100, 180, 255), texture = "rbxasset://textures/particles/fire_main.dds", rise = 5 },
+	wisp = { color = Color3.fromRGB(120, 232, 220), texture = "rbxasset://textures/particles/sparkles_main.dds", rise = 3 },
+	jarcrab = { color = Color3.fromRGB(150, 236, 236), texture = "rbxasset://textures/particles/sparkles_main.dds", rise = 3 },
+	archivist = { color = Color3.fromRGB(110, 226, 214), texture = "rbxasset://textures/particles/sparkles_main.dds", rise = 5 },
+	sporeling = { color = Color3.fromRGB(190, 244, 110), texture = "rbxasset://textures/particles/sparkles_main.dds", rise = 2 },
+	rootling = { color = Color3.fromRGB(176, 230, 100), texture = "rbxasset://textures/particles/sparkles_main.dds", rise = 2 },
+	stag = { color = Color3.fromRGB(214, 150, 255), texture = "rbxasset://textures/particles/sparkles_main.dds", rise = 4 },
+}
+
+-- An unseen box round the creature that the motes come from; it follows the body each frame.
+local function aura(model: Model, style, boss: boolean): any
+	local box = Instance.new("Part")
+	box.Name = "Aura"
+	box.Anchored = true
+	box.CanCollide = false
+	box.CanQuery = false
+	box.CanTouch = false
+	box.Transparency = 1
+	box.Size = if boss then Vector3.new(8, 9, 8) else Vector3.new(3, 3.5, 3)
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = style.texture
+	e.Color = ColorSequence.new(style.color)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.25, if boss then 2.8 else 1.4), NumberSequenceKeypoint.new(1, 0) })
+	e.Transparency = NumberSequence.new(0.1, 1)
+	e.Lifetime = NumberRange.new(0.6, 1.3)
+	e.Rate = if boss then 34 else 14
+	e.Speed = NumberRange.new(math.abs(style.rise) * 0.4, math.abs(style.rise))
+	e.EmissionDirection = if style.rise >= 0 then Enum.NormalId.Top else Enum.NormalId.Bottom
+	e.SpreadAngle = Vector2.new(18, 18)
+	e.LightEmission = 0.7
+	e.Parent = box
+	box.Parent = model
+	return { box = box, emitter = e, up = if boss then 4.5 else 1.8, red = false }
+end
+
 local function add(root: Instance)
 	if not root:IsA("BasePart") then
 		return
@@ -108,17 +149,24 @@ local function add(root: Instance)
 	-- Pose once at once, so a far-off actor is never left lying at the world origin.
 	Rigs.pose(rig, root.CFrame, {})
 	if data.enemy then
+		-- one highlight does both: the dark drawn line round a creature, and the white of a hit
 		local flash = Instance.new("Highlight")
 		flash.FillColor = Color3.new(1, 1, 1)
-		flash.FillTransparency = 0.45
-		flash.OutlineTransparency = 1
+		flash.FillTransparency = 1
+		flash.OutlineColor = Color3.fromRGB(16, 8, 28)
+		flash.OutlineTransparency = 0.05
 		flash.DepthMode = Enum.HighlightDepthMode.Occluded
 		flash.Enabled = false
 		flash.Parent = rig.model
 		data.flash = flash
+		local style = AURAS[kind]
+		if style then
+			data.aura = aura(rig.model, style, data.boss)
+		end
 	end
 
 	local name = root:GetAttribute("DisplayName")
+	local level = root:GetAttribute("Level")
 	if kind == "spirit" then
 		data.billboard = billboard(root, 2.6, name or "", Color3.fromRGB(190, 232, 255), false)
 		data.billboard.Size = UDim2.fromScale(3.4, 0.7)
@@ -126,7 +174,7 @@ local function add(root: Instance)
 	elseif kind == "npc" then
 		data.billboard = billboard(root, 6.2, name, Color3.fromRGB(255, 226, 160), false)
 	elseif data.enemy and not data.boss and kind ~= "dummy" then
-		data.billboard, data.fill = billboard(root, Monsters.barHeight[kind] or 7, name, Color3.fromRGB(255, 190, 190), true)
+		data.billboard, data.fill = billboard(root, Monsters.barHeight[kind] or 7, if level then `Lv.{level}  {name}` else name, Color3.fromRGB(255, 190, 190), true)
 	end
 end
 
@@ -351,9 +399,15 @@ function ActorController.start()
 		local server = Workspace:GetServerTimeNow()
 		local t = os.clock()
 		local eye = Workspace.CurrentCamera.CFrame.Position
+		-- Roblox draws only about thirty highlights at once, so the drawn line round a creature
+		-- is kept for the ones close by. A hit flash always gets one.
+		local outlines = 0
 		for root, data in actors do
 			-- Skip animation for anything too far away to see.
 			if (root.Position - eye).Magnitude > 230 then
+				if data.flash then
+					data.flash.Enabled = false
+				end
 				continue
 			end
 			local state = root:GetAttribute("State") or "idle"
@@ -413,6 +467,17 @@ function ActorController.start()
 				angles[name] = data.joints[name]
 			end
 			Rigs.pose(data.rig, data.smooth * offset, angles)
+			local glow = data.aura
+			if glow then
+				glow.box.CFrame = data.smooth * offset * CFrame.new(0, glow.up, 0)
+				if not glow.red and root:GetAttribute("Enraged") then
+					-- a boss's last stand burns red
+					glow.red = true
+					glow.emitter.Color = ColorSequence.new(Color3.fromRGB(255, 70, 50))
+					glow.emitter.Rate *= 2
+				end
+				glow.emitter.Enabled = root:GetAttribute("State") ~= "dead"
+			end
 
 			if state ~= data.lastState then
 				data.lastState = state
@@ -428,7 +493,14 @@ function ActorController.start()
 			if data.enemy then
 				drawTelegraph(data, root, progress)
 				local hit = root:GetAttribute("HitAt")
-				data.flash.Enabled = hit ~= nil and server - hit < 0.1
+				local struck = hit ~= nil and server - hit < 0.1
+				local lined = data.kind ~= "dummy" and state ~= "dead" and outlines < 20 and (root.Position - eye).Magnitude < 90
+				if lined then
+					outlines += 1
+				end
+				data.flash.Enabled = lined or struck
+				data.flash.FillTransparency = if struck then 0.4 else 1
+				data.flash.OutlineTransparency = if lined then 0.05 else 1
 				for _, part in data.rig.parts do
 					local base = data.rig.alphas[part]
 					part.Transparency = if state == "dead" then base + (1 - base) * clamp(since / 0.6, 0, 1) else base

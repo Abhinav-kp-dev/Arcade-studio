@@ -11,6 +11,7 @@ local Remotes = require(Shared.Remotes)
 local Swords = require(Shared.Config.Swords)
 local World = require(script.Parent.WorldService)
 local PlayerData = require(script.Parent.PlayerData)
+local Bounties = require(script.Parent.Bounties)
 local Actors = require(script.Parent.Actors)
 local Kit = require(script.Parent.Parent.World.Kit)
 
@@ -304,6 +305,7 @@ local function gatherable(parent: Instance, spot)
 			pay(player, 4, 0, main.Position)
 		end
 		give(player, if kind == "herb" then "leaf" else kind, NODE_YIELD, main.Position + Vector3.new(0, 2, 0))
+		Bounties.record(player, "gather", if kind == "herb" then "leaf" else kind, NODE_YIELD)
 		Remotes.get("Fx"):FireClient(player, { kind = "gathered", model = model, seconds = NODE_RESPAWN })
 	end)
 end

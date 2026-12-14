@@ -9,6 +9,7 @@ local Ground = require(script.Parent.Ground)
 local Plots = require(script.Parent.Plots)
 local Training = require(script.Parent.Training)
 local Guild = require(script.Parent.Guild)
+local Boutique = require(script.Parent.Boutique)
 local Market = require(script.Parent.Market)
 local Gardens = require(script.Parent.Gardens)
 
@@ -66,7 +67,7 @@ local function buildTerrain(_rng: Random)
 		-- A path from the road to each gate
 		Ground.surface(plot[1] - 2, plot[1] + 2, H, math.min(toFront * -8, edge), math.max(toFront * -8, edge), Enum.Material.Ground)
 	end
-	-- Cobbled forecourts for the two shops, from the road to behind them, so no grass hides them
+	-- Cobbled forecourts for the shops, from the road to behind them, so no grass hides them
 	for _, shop in Layout.Shops do
 		local side = math.sign(shop.position.X)
 		Ground.surface(math.min(7 * side, 39 * side), math.max(7 * side, 39 * side), H, shop.position.Z - 13, shop.position.Z + 13, Enum.Material.Cobblestone)
@@ -98,9 +99,9 @@ local function buildPlaza(root: Instance, _rng: Random, out)
 	-- Lamps around the plaza and along the streets
 	for _, v in {
 		{ -28, -26 }, { 28, -26 }, { -28, 26 }, { 28, 26 }, { -16, 48 }, { 16, 48 },
-		{ -83, 12 }, { -125, 12 }, { -173, 12 }, { 83, 12 }, { 125, 12 }, { 173, 12 },
-		{ -83, -12 }, { -125, -12 }, { -173, -12 }, { 83, -12 }, { 125, -12 }, { 173, -12 },
-		{ 11, -30 }, { 11, -80 }, { 11, -130 },
+		-- one lamp between each pair of cottages, alternating sides
+		{ -83, 12 }, { -125, -12 }, { -173, 12 }, { 83, -12 }, { 125, 12 }, { 173, -12 },
+		{ 11, -30 }, { 11, -94 }, { 11, -130 },
 	} do
 		Scenery.lantern(town, at(v[1], 0, v[2]), true)
 	end
@@ -123,7 +124,7 @@ local function buildQuarters(root: Instance, rng: Random)
 
 	-- Market street, along the north road
 	local market = group(root, "Market")
-	for _, v in { { -22, -76, -1 }, { 22, -84, 1 } } do
+	for _, v in { { -22, -76, -1 }, { 22, -102, 1 } } do
 		local cf = CFrame.new(at(v[1], 0, v[2])) * CFrame.Angles(0, v[3] * math.pi / 2, 0)
 		if not Scenery.prop(market, "stall", cf) then
 			Kit.part(market, { size = Vector3.new(9, 3, 3), cf = cf * CFrame.new(0, 1.5, 0), color = WOOD, mat = Enum.Material.WoodPlanks })
@@ -307,6 +308,7 @@ function Town.build(parent: Instance): any
 	buildPlaza(parent, rng, out)
 	buildQuarters(parent, rng)
 	out.ShopPrompts = Market.build(parent)
+	out.ShopPrompts.boutique = Boutique.build(parent)
 	buildCountryside(parent, rng, out)
 	buildGates(parent, out)
 	buildFarShore(parent, rng)

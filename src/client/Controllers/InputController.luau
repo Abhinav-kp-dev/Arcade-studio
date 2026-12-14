@@ -95,11 +95,28 @@ local function faceNearest(range: number)
 	end
 end
 
--- Dashes only from the ground, so they cannot be chained across the gaps.
+-- One dash in the air for each jump. None in the story contracts, whose broken bridges are
+-- meant to be crossed the proper way.
+local airDashed = false
+local STORY = { rain = true, marker = true, warden = true }
+
+function InputController.landed()
+	airDashed = false
+end
+
 local function dash(speed: number, time: number)
 	local _, humanoid, root = body()
-	if not humanoid or not root or humanoid.FloorMaterial == Enum.Material.Air then
+	if not humanoid or not root then
 		return
+	end
+	local airborne = humanoid.FloorMaterial == Enum.Material.Air
+	if airborne then
+		if airDashed or STORY[player:GetAttribute("Area")] then
+			return
+		end
+		airDashed = true
+	else
+		airDashed = false
 	end
 	local direction = humanoid.MoveDirection
 	if direction.Magnitude < 0.1 then
@@ -111,10 +128,16 @@ local function dash(speed: number, time: number)
 	local velocity = Instance.new("LinearVelocity")
 	velocity.Attachment0 = attachment
 	velocity.RelativeTo = Enum.ActuatorRelativeTo.World
-	velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
-	velocity.PrimaryTangentAxis = Vector3.xAxis
-	velocity.SecondaryTangentAxis = Vector3.zAxis
-	velocity.PlaneVelocity = Vector2.new(direction.X * speed, direction.Z * speed)
+	if airborne then
+		-- hold your height for the length of the dash
+		velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
+		velocity.VectorVelocity = direction * speed
+	else
+		velocity.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+		velocity.PrimaryTangentAxis = Vector3.xAxis
+		velocity.SecondaryTangentAxis = Vector3.zAxis
+		velocity.PlaneVelocity = Vector2.new(direction.X * speed, direction.Z * speed)
+	end
 	velocity.MaxForce = 1e6
 	velocity.Parent = root
 	task.delay(time, function()
@@ -197,6 +220,22 @@ end
 
 local WALK, RUN = 16, 25
 local running = false
+local bonus = 0 -- extra speed from the outfit you wear
+
+local function pace(humanoid: Humanoid)
+	humanoid.WalkSpeed = (if running then RUN else WALK) + bonus
+end
+
+function InputController.outfitSpeed(value: number)
+	if value == bonus then
+		return
+	end
+	bonus = value
+	local _, humanoid = body()
+	if humanoid then
+		pace(humanoid)
+	end
+end
 
 -- Sprint is a toggle, so it works the same with a key, a thumb or a gamepad stick.
 function InputController.sprint()
@@ -204,7 +243,7 @@ function InputController.sprint()
 	InputController.onPress("sprint")
 	local _, humanoid = body()
 	if humanoid then
-		humanoid.WalkSpeed = if running then RUN else WALK
+		pace(humanoid)
 	end
 end
 
@@ -245,8 +284,8 @@ function InputController.start()
 	}
 	player.CharacterAdded:Connect(function(character)
 		local humanoid = character:WaitForChild("Humanoid", 10) :: Humanoid?
-		if humanoid and running then
-			humanoid.WalkSpeed = RUN
+		if humanoid then
+			pace(humanoid)
 		end
 	end)
 	UserInputService.InputBegan:Connect(function(input, processed)

@@ -163,34 +163,14 @@ function PetHouse.build(model: Instance, cf: CFrame, seed: number): House
 	Kit.sign(plaque, "Spirit den", Enum.NormalId.Front)
 
 	------------------------------------------------------------ lanterns
-	local function lantern(top: CFrame, drop: number, range: number?)
-		if drop > 0 then
-			deco(top * CFrame.new(0, -drop / 2, 0), V(0.1, drop, 0.1), DARK, METAL)
-		end
-		local k = 0.76
-		local at = top * CFrame.new(0, -drop - 0.75 * k, 0)
-		local glass = deco(at, V(0.78, 0.95, 0.78) * k, FLAME, NEON)
-		for _, x0 in { -0.42, 0.42 } do
-			for _, z0 in { -0.42, 0.42 } do
-				deco(at * CFrame.new(x0 * k, 0, z0 * k), V(0.14, 1.05, 0.14) * k, DARK, METAL)
-			end
-		end
-		deco(at * CFrame.new(0, -0.58 * k, 0), V(1.05, 0.18, 1.05) * k, DARK, METAL)
-		deco(at * CFrame.new(0, 0.58 * k, 0), V(1.2, 0.2, 1.2) * k, DARK, METAL)
-		deco(at * CFrame.new(0, 0.78 * k, 0), V(0.7, 0.22, 0.7) * k, DARK, METAL)
-		if range then
-			Kit.light(glass, FLAME, range, 1.1)
-		end
+	-- two only: one over the step and one by the nest
+	local function lantern(top: CFrame, drop: number, range: number)
+		deco(top * CFrame.new(0, -drop / 2, 0), V(0.1, drop, 0.1), DARK, METAL)
+		local glass = Scenery.paperLantern(model, cf * top * CFrame.new(0, -drop - 0.75, 0), 0.75)
+		Kit.light(glass, FLAME, range, 1.1)
 	end
-	lantern(CFrame.new(-3.2, EAVE - 0.4, -pz - 0.2), 0.5, nil)
 	lantern(CFrame.new(0, EAVE - 0.5, -pz - 0.1), 0.25, 20)
-	lantern(CFrame.new(3.2, EAVE - 0.4, -pz - 0.2), 0.5, nil)
 	lantern(CFrame.new(1, EAVE - 0.4, pz - 1), 0.9, 12)
-	-- Lamp posts at the front corners
-	for _, s in { -1, 1 } do
-		solid(V(s * (W / 2 + 0.25), 1.6, -D / 2 - 0.45), V(0.45, 3.2, 0.45), DARK, WOOD)
-		lantern(CFrame.new(s * (W / 2 + 0.25), 4.55, -D / 2 - 0.45), 0, nil)
-	end
 
 	------------------------------------------------------------ railings
 	local function railing(from: Vector3, to: Vector3)
@@ -261,7 +241,6 @@ function PetHouse.build(model: Instance, cf: CFrame, seed: number): House
 	end
 	crate(V(-3.9, FLOOR_Y + 1.1, pz - 1.4), 2.2)
 	crate(V(-2.3, FLOOR_Y + 0.65, pz - 1.3), 1.3)
-	lantern(CFrame.new(-3.9, FLOOR_Y + 2.2 + 1.45, pz - 1.4), 0, nil)
 
 	------------------------------------------------------------ the straw nest
 	local nestAt = V(2.1, FLOOR_Y, 0.9)

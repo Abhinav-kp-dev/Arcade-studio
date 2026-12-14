@@ -174,6 +174,14 @@ moves.reed = { keys = {
 	{ 1, { r = v(1.55), rw = v(-1.55), w = v(-0.3), fwd = 0.6 } },
 } }
 
+-- Not a sword move: the whole body turns over once, for a dodge or the second jump.
+moves.roll = { keys = {
+	{ 0, { body = v(0), up = 0 } },
+	{ 0.35, { body = v(-PI * 0.7), up = 1.1 } },
+	{ 0.65, { body = v(-PI * 1.35), up = 1.2 } },
+	{ 1, { body = v(-PI * 2), up = 0 } },
+} }
+
 Swings.moves = moves
 
 function Swings.get(name: string): Move

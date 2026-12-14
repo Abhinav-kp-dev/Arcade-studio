@@ -16,7 +16,7 @@ local World = require(Services.WorldService)
 task.delay(30, World.open) -- whatever else goes wrong below, nobody is left waiting for ever
 
 -- Order matters: world and data first, Missions after the systems it wires together.
-for _, name in { "WorldService", "PlayerData", "Presence", "Actors", "Combat", "Spirits", "Parties", "Homes", "Journeys", "Wilds", "Shops", "Forge", "Fishing" } do
+for _, name in { "WorldService", "PlayerData", "Presence", "Actors", "Combat", "Spirits", "Parties", "Homes", "Journeys", "Wilds", "Wardrobe", "Bounties", "Shops", "Forge", "Fishing" } do
 	require(Services[name]).start()
 end
 require(Services.Missions).start({
@@ -35,6 +35,10 @@ Actors.npc("Rook", Layout.Rook, Vector3.new(-1, 0, 0), "rook")
 for id, style in { smith = "rook", goods = "nera" } do
 	local shop = Layout.Shops[id]
 	Actors.npc(require(Shared.Config.Shop).Shops[id].Keeper, shop.position - shop.facing * 1.5, shop.facing, style)
+end
+do
+	local boutique = Layout.Shops.boutique -- Lumi stands on its raised deck
+	Actors.npc(require(Shared.Config.Shop).Shops.boutique.Keeper, boutique.position - boutique.facing * 1.5 + Vector3.new(0, 1.1, 3.3), boutique.facing, "lumi")
 end
 for _, dummy in World.Dummies do
 	Actors.dummy(dummy.at, dummy.look, dummy.face)

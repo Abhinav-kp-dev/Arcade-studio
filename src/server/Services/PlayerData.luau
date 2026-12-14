@@ -7,6 +7,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local GameConfig = require(Shared.Config.GameConfig)
+local Outfits = require(Shared.Config.Outfits)
+local Swords = require(Shared.Config.Swords)
 local Den = require(Shared.Config.Den)
 local Remotes = require(Shared.Remotes)
 local Grants = require(script.Parent.Parent.Grants)
@@ -32,6 +34,8 @@ local function default()
 		materials = {}, forging = "",
 		fish = {}, -- heaviest catch of each kind, by id
 		maps = {}, -- dungeon maps bought, by dungeon id
+		bounties = { active = {}, ready = {} }, -- guild bounties held, and when each comes back
+		outfits = { rags = 30 }, outfit = "rags", -- durability left of each outfit owned, and the one worn
 	}
 end
 
@@ -81,7 +85,7 @@ function PlayerData.push(player: Player)
 		completed = data.completed, trophies = data.trophies, routes = data.routes,
 		spiritKind = data.spiritKind, spiritName = data.spiritName, lanterns = data.lanterns,
 		owned = data.owned, den = data.den, saving = entry.canSave,
-		maps = data.maps, materials = data.materials, forging = data.forging, passes = entry.passes, trial = entry.trial,
+		maps = data.maps, outfits = data.outfits, outfit = data.outfit, materials = data.materials, forging = data.forging, passes = entry.passes, trial = entry.trial,
 		swords = PlayerData.swords(player), sword = data.sword, vest = data.vest, tonics = data.tonics, treats = data.treats, bond = data.bond,
 	})
 	local stats = player:FindFirstChild("leaderstats")
@@ -90,6 +94,7 @@ function PlayerData.push(player: Player)
 		local coin = stats:FindFirstChild("Coin") :: IntValue
 		rank.Value = data.rank
 		player:SetAttribute("Rank", data.rank) -- name tags read this
+		player:SetAttribute("Power", Outfits.power(data, Swords.get(data.sword).damage))
 		coin.Value = data.coin
 	end
 end

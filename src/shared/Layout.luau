@@ -27,10 +27,13 @@ local Layout = {
 	-- The two training grounds, both with their gates facing the village.
 	TrainingGrounds = { { x = -56, z = -116, style = "leaf" }, { x = 124, z = -116, style = "lantern" } },
 	TrainingSize = { width = 50, depth = 46 },
-	-- The two shops face each other across the north road. `facing` is where the front looks.
+	-- The smithy and Wickrest Goods face each other across the north road, with the boutique
+	-- beyond Goods. `facing` is where the front looks.
 	Shops = {
 		smith = { position = at(-29, 0, -50), facing = Vector3.new(1, 0, 0) },
 		goods = { position = at(29, 0, -46), facing = Vector3.new(-1, 0, 0) },
+		-- the outfit boutique, next along from Wickrest Goods, facing the same road
+		boutique = { position = at(30, 0, -74), facing = Vector3.new(-1, 0, 0) },
 	},
 	TownMin = at(-200, 0, -160),
 	TownMax = at(200, 0, 160),

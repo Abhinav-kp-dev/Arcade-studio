@@ -6,6 +6,8 @@ return {
 	Shops = {
 		-- The smithy's swords are forged, not bought: see Config/Swords.
 		smith = { Name = "The Anvil", Keeper = "Brann", Items = { "vest" } },
+		-- outfits have their own list (Config/Outfits), so nothing is sold by id here
+		boutique = { Name = "Silk & Spark", Keeper = "Lumi", Items = {} },
 		goods = { Name = "Wickrest Goods", Keeper = "Odile", Items = { "map_crypt", "map_archive", "map_rootvault", "tonic", "treat", "bookshelf", "banner", "moonwell" } },
 	},
 	Items = {

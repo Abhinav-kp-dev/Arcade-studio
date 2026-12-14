@@ -153,7 +153,27 @@ teleports to step out of marks, so it dodges faster than a person can.
 | The grant for LUCIFER_DEVIL699, applied to a test profile: rank C, supplies, every land open, given once; on joining, the deer Amber is at heel | Pass |
 | Parts in the world: about 59,800 | (measured) |
 
+## Results for the anime update (one player, Studio; progress was set by a temporary test script)
+
+| Check | Result |
+|---|---|
+| Outfit shop: refused without coin; buy, wear, mend, take off; defence, health and speed apply; a torn outfit gives nothing | Pass |
+| Bounties: two held at most, third refused; kills and dummy blows count and pay once; cooldown starts | Pass |
+| Power shown for the player; boss title card; a boss under a quarter health enters its last stand | Pass |
+| Oath meter fills on dummy blows; combo counter; sword crescents and the burst ring by eye | Pass |
+| Double jump flips and rises about 15 studs (single jump 10); dodge flips; jump then dodge dashes in the air | Pass |
+| Monster outlines and auras, floating bells, books and lanterns, mushrooms and blossom trees, garden gate and bridge, by eye | Pass |
+| Fight screen, outfit shop and guild board on a simulated iPhone 14 | Pass |
+| Outlines: 8 in an eight-foe arena, none on training dummies, and the white hit flash still fires | Pass |
+| No script errors in these runs | Pass |
+
 ## Not tested
+- [ ] A person fighting the three dungeons at normal health with the new monster levels (balance)
+- [ ] The oath burst's triple damage against a live enemy, and how often the meter fills in a real fight
+- [ ] Outfit capes, tails and wings moving on another player's screen
+- [ ] Each of the fifteen bounties: only the kill and dummy kinds were played through
+- [ ] Frame rate with the auras, motes and floating props on a real phone
+- [ ] The new dungeon light seen by entering on a real run (the values were previewed by hand)
 - [ ] The friend's grant on their own account, and it surviving a rejoin (Studio cannot reach the save store)
 - [ ] A person finding a dungeon from the map and clue alone
 - [ ] A party member who holds no map walking in with the leader

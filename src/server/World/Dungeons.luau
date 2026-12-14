@@ -8,6 +8,7 @@ local Layout = require(ReplicatedStorage:WaitForChild("Shared").Layout)
 local Kit = require(script.Parent.Kit)
 local Scenery = require(script.Parent.Scenery)
 local Stonework = require(script.Parent.Stonework)
+local Charm = require(script.Parent.Charm)
 
 local Dungeons = {}
 
@@ -32,6 +33,8 @@ local THEMES = {
 		below = C(96, 70, 180),
 	},
 }
+
+local FIRE = "rbxasset://textures/particles/fire_main.dds"
 
 -- Faces: which way a wall, door or banner looks.
 local EAST, WEST = A(0, -math.pi / 2, 0), A(0, math.pi / 2, 0) -- +X, -X
@@ -228,6 +231,52 @@ function dress.crypt(b, s, theme, rng: Random)
 	for _, v in { { 64, -28 }, { 116, 28 }, { 200, -38 }, { 210, 38 } } do
 		s.runestone(b.at(v[1], 0, v[2], if v[2] < 0 then SOUTH else NORTH), 8, C(86, 178, 255), false)
 	end
+
+	-- bells that hang on nothing, turning slowly
+	for i, v in { { 46, 17, -19 }, { 58, 19, 20 }, { 87, 13, -13 }, { 87, 15, 13 }, { 132, 17, -19 }, { 146, 19, 20 }, { 184, 15, -30 }, { 184, 16, 30 }, { 224, 18, -31 }, { 224, 17, 31 } } do
+		local at = b.p(v[1], v[2], v[3])
+		local lip = b.trim(V(0.6, 3.8, 3.8), CF(at - V(0, 1.7, 0)) * A(0, 0, math.pi / 2), look.gold, MAT.Metal)
+		lip.Shape = Enum.PartType.Cylinder
+		local body = b.trim(V(2.4, 3, 3), CF(at - V(0, 0.5, 0)) * A(0, 0, math.pi / 2), bronze, MAT.Metal)
+		body.Shape = Enum.PartType.Cylinder
+		local dome = b.ball(V(3, 3, 3), at + V(0, 0.7, 0), bronze, MAT.Metal)
+		local knob = b.ball(V(0.9, 0.9, 0.9), at + V(0, 2.5, 0), look.gold, MAT.Metal)
+		local tongue = b.ball(V(1, 1, 1), at - V(0, 2.3, 0), look.glow, MAT.Neon)
+		tongue.CastShadow = false
+		Charm.float({ lip, body, dome, knob, tongue }, at, 0.8, 1 + (i % 3) * 0.2, i * 1.3, if i % 2 == 0 then 0.25 else -0.25)
+	end
+
+	-- blue soul fire along the floor's edges
+	for _, v in { { 2, -24 }, { 2, 24 }, { 64, -24 }, { 64, 24 }, { 110, -24 }, { 110, 24 }, { 154, -24 }, { 154, 24 }, { 172, -34 }, { 172, 34 }, { 244, -34 }, { 244, 34 } } do
+		Charm.motes(s.folder, b.p(v[1], 0.6, v[2]), V(2.5, 1, 2.5), C(96, 184, 255), 7, 3.5, 1.8, 1.5, FIRE)
+	end
+	Charm.motes(s.folder, b.p(206, 1, 0), V(70, 1, 66), C(150, 200, 255), 14, 2, 5, 0.45)
+
+	-- the moon window above the last door: gold tracery over night glass
+	local function disc(size: number, x: number, y: number, z: number, color: Color3, mat: Enum.Material)
+		local part = b.trim(V(0.25, size, size), b.at(x, y, z), color, mat)
+		part.Shape = Enum.PartType.Cylinder
+		part.CastShadow = false
+		return part
+	end
+	disc(17, 248.9, 21, 0, look.gold, MAT.Metal)
+	disc(15.8, 248.7, 21, 0, C(46, 62, 150), MAT.Neon).Transparency = 0.25
+	disc(7, 248.45, 21.6, -0.6, C(232, 244, 255), MAT.Neon)
+	disc(6, 248.2, 22.4, 0.7, C(46, 62, 150), MAT.Neon)
+	for i = 0, 11 do
+		local a = i / 12 * math.pi * 2
+		b.trim(V(0.3, 0.3, 4.2), b.at(248.3, 21 + math.sin(a) * 5.8, math.cos(a) * 5.8) * A(-a, 0, 0), look.gold, MAT.Metal)
+		disc(0.9, 248.2, 21 + math.sin(a + 0.26) * 6.6, math.cos(a + 0.26) * 6.6, if i % 2 == 0 then look.glow else C(180, 150, 255), MAT.Neon)
+	end
+
+	-- a ring of runes turning round the Bellkeeper's ground
+	local heart = b.p(204, 0.3, 0)
+	for i = 0, 15 do
+		local a = i / 16 * math.pi * 2
+		local rune = b.trim(V(if i % 2 == 0 then 2.4 else 1, 0.14, 0.7), CF(heart + V(math.cos(a) * 14, 0, math.sin(a) * 14)) * A(0, -a, 0), look.glow, MAT.Neon)
+		rune.CanCollide = false
+		Charm.float({ rune }, heart, 0.04, 2, i, 0.22)
+	end
 end
 
 -- Shelves of record jars, lily pads, the moon and the great lantern.
@@ -274,6 +323,41 @@ function dress.archive(b, s, theme, rng: Random)
 	b.trim(V(9, 1, 9), b.at(246, 16.4, 0), look.gold, MAT.Metal)
 	-- a moon over the hall
 	b.ball(V(26, 26, 26), b.p(330, 90, 0), C(214, 244, 255), MAT.Neon)
+
+	-- record books that have slipped their shelves and float about, pages lit
+	local covers = { C(150, 62, 70), C(62, 108, 140), C(196, 150, 70), C(84, 120, 84) }
+	local spots = { { 20, 14, -22 }, { 34, 11, 23 }, { 50, 16, -18 }, { 66, 12, 20 }, { 78, 9, -12 }, { 84, 13, 10 }, { 92, 8, 14 }, { 98, 15, -14 }, { 118, 13, 22 }, { 134, 16, -22 }, { 150, 11, 20 }, { 172, 9, -28 }, { 178, 15, 30 }, { 196, 19, -30 }, { 212, 18, 30 }, { 228, 12, -30 }, { 236, 16, 26 } }
+	for i, v in spots do
+		local at = b.p(v[1], v[2], v[3])
+		local tilt = CF(at) * A(rng:NextNumber(-0.3, 0.3), rng:NextNumber(0, 3), rng:NextNumber(-0.3, 0.3))
+		local parts = {}
+		for _, half in { -1, 1 } do
+			local leaf = tilt * CF(half * 0.82, 0, 0) * A(0, 0, half * 0.32)
+			table.insert(parts, b.trim(V(1.7, 0.22, 2.2), leaf * CF(0, -0.14, 0), covers[i % 4 + 1], MAT.Fabric))
+			table.insert(parts, b.trim(V(1.55, 0.16, 2), leaf * CF(0, 0.04, 0), C(250, 246, 226), MAT.SmoothPlastic))
+		end
+		table.insert(parts, b.trim(V(0.2, 0.06, 1.4), tilt * CF(0, 0.3, 0), look.glow, MAT.Neon))
+		Charm.float(parts, at, 0.9, 0.8 + (i % 4) * 0.15, i * 0.9, if i % 2 == 0 then 0.35 else -0.35)
+	end
+
+	-- great paper lanterns drifting under the beams
+	for i, v in { { 28, 15, -12 }, { 56, 17, 12 }, { 124, 16, -13 }, { 150, 15, 13 }, { 184, 17, -22 }, { 184, 17, 22 }, { 226, 18, -22 }, { 226, 18, 22 } } do
+		local lamp = Instance.new("Folder")
+		lamp.Name = "PaperLantern"
+		lamp.Parent = s.folder
+		local at = b.p(v[1], v[2], v[3])
+		local glass = Scenery.paperLantern(lamp, CF(at), 2.6)
+		glass.Color = if i % 2 == 0 then C(120, 214, 220) else C(238, 158, 90)
+		if i % 2 == 1 then
+			Kit.light(glass, glass.Color, 24, 0.7)
+		end
+		Charm.float(lamp:GetChildren(), at, 0.7, 0.7, i * 1.7, 0.12)
+	end
+
+	-- bubbles rising as though the hall were still under water
+	for _, v in { { 20, -18 }, { 44, 16 }, { 80, -14 }, { 96, 14 }, { 130, 18 }, { 150, -18 }, { 186, -28 }, { 196, 28 }, { 230, -28 }, { 236, 28 } } do
+		Charm.motes(s.folder, b.p(v[1], 0.5, v[2]), V(9, 0.6, 9), C(170, 240, 240), 3, 3, 6, 0.55)
+	end
 end
 
 -- Great roots bursting through the walls, veined violet, and the stag's door.
@@ -306,6 +390,51 @@ function dress.rootvault(b, s, theme, rng: Random)
 		local h = rng:NextNumber(1, 2.6)
 		b.trim(V(0.4, h, 0.4), b.at(x, h / 2 - 9, z), C(206, 228, 232), MAT.SmoothPlastic)
 		b.ball(V(h, h, h), b.p(x, h - 8.8, z), look.crystal, MAT.Neon).CastShadow = false
+	end
+
+	-- mushrooms as tall as a house, lit from under their caps
+	local caps = { C(150, 90, 210), C(70, 170, 190), C(214, 96, 140) }
+	local function mushroom(at: Vector3, tall: number, cap: Color3, lit: boolean)
+		local stem = b.trim(V(tall, tall * 0.2, tall * 0.2), CF(at + V(0, tall / 2, 0)) * A(0, 0, math.pi / 2), C(226, 222, 206), MAT.SmoothPlastic)
+		stem.Shape = Enum.PartType.Cylinder
+		local dome = b.part(V(tall * 0.95, tall * 0.42, tall * 0.95), CF(at + V(0, tall + tall * 0.06, 0)), cap, MAT.SmoothPlastic, false)
+		local mesh = Instance.new("SpecialMesh")
+		mesh.MeshType = Enum.MeshType.Sphere
+		mesh.Parent = dome
+		local gills = b.trim(V(0.25, tall * 0.72, tall * 0.72), CF(at + V(0, tall - 0.1, 0)) * A(0, 0, math.pi / 2), cap:Lerp(Color3.new(1, 1, 1), 0.45), MAT.Neon)
+		gills.Shape = Enum.PartType.Cylinder
+		gills.CastShadow = false
+		for i = 1, 6 do
+			local a = i * 1.1
+			local r = tall * (0.16 + (i % 3) * 0.09)
+			b.ball(V(1, 1, 1) * tall * 0.07, at + V(math.cos(a) * r, tall + tall * 0.25 - r * r / tall * 0.5, math.sin(a) * r), C(250, 246, 214), MAT.Neon).CastShadow = false
+		end
+		if lit then
+			Kit.light(gills, cap:Lerp(Color3.new(1, 1, 1), 0.3), 22, 1.1)
+		end
+	end
+	for i, v in { { -4, -23, 7 }, { 12, 23, 5 }, { 62, -23, 9 }, { 110, 23, 8 }, { 156, -23, 6 }, { 172, 33, 11 }, { 176, -33, 7 }, { 206, 34, 6 }, { 244, -32, 9 } } do
+		mushroom(b.p(v[1], 0, v[2]), v[3], caps[i % 3 + 1], i % 2 == 0)
+	end
+
+	-- two spirit trees in blossom at the far end, shedding petals
+	for _, side in { -1, 1 } do
+		local foot = b.p(232, 0, side * 31)
+		root({ foot, foot + V(-1, 7, -side * 1), foot + V(1, 13, -side * 3), foot + V(-2, 18, -side * 7) }, 3.4)
+		local crown = foot + V(-2, 19, -side * 7)
+		for i = 1, 16 do
+			local a = i * 2.4
+			local at = crown + V(math.cos(a) * (i % 5) * 1.5, math.sin(i * 1.7) * 2.2, math.sin(a) * (i % 4) * 1.7)
+			local puff = b.ball(V(1, 1, 1) * (3 + (i % 3)), at, if i % 3 == 0 then C(255, 206, 232) elseif i % 3 == 1 then C(240, 160, 214) else C(196, 140, 240), MAT.SmoothPlastic)
+			puff.CastShadow = false
+		end
+		local petals = Charm.motes(s.folder, crown, V(12, 3, 12), C(255, 190, 224), 9, -2.5, 7, 0.4)
+		Kit.light(petals, C(236, 150, 230), 26, 1)
+	end
+
+	-- fireflies
+	for _, v in { { 24, 0 }, { 56, 8 }, { 88, -6 }, { 132, -8 }, { 190, 0 }, { 220, -10 } } do
+		Charm.motes(s.folder, b.p(v[1], 4, v[2]), V(26, 7, 40), C(214, 255, 140), 5, 0.6, 5, 0.32)
 	end
 end
 

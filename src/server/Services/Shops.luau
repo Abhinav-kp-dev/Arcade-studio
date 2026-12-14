@@ -11,12 +11,12 @@ local Maps = require(Shared.Config.Maps)
 local DenConfig = require(Shared.Config.Den)
 local World = require(script.Parent.WorldService)
 local PlayerData = require(script.Parent.PlayerData)
+local Wardrobe = require(script.Parent.Wardrobe)
 
 local Shops = {}
 
 local lastAsk: { [Player]: number } = {}
 local lastDrink: { [Player]: number } = {}
-local BASE_HEALTH = 100
 
 local function toast(player: Player, text: string)
 	Remotes.get("Fx"):FireClient(player, { kind = "toast", text = text })
@@ -24,20 +24,6 @@ end
 
 local function humanoidOf(player: Player): Humanoid?
 	return player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-end
-
--- Armour is worn as extra maximum health.
-local function wear(player: Player)
-	local entry, humanoid = PlayerData.get(player), humanoidOf(player)
-	if not entry or not humanoid then
-		return
-	end
-	local goal = BASE_HEALTH + (if entry.data.vest then ShopConfig.Items.vest.Health else 0)
-	if humanoid.MaxHealth ~= goal then
-		local gained = math.max(0, goal - humanoid.MaxHealth)
-		humanoid.MaxHealth = goal
-		humanoid.Health = math.min(goal, humanoid.Health + gained)
-	end
 end
 
 -- The counter of a shop that sells this item, if the player is standing at it.
@@ -96,7 +82,7 @@ local function buy(player: Player, itemId: string)
 			d.owned[itemId] = true
 		end
 	end)
-	wear(player)
+	Wardrobe.health(player)
 	Remotes.get("Fx"):FireClient(player, { kind = "sound", name = "Chime" })
 	toast(player, `Bought: {item.Name}`)
 	if item.Kind == "map" then
@@ -143,13 +129,6 @@ function Shops.start()
 			Remotes.get("Fx"):FireClient(player, { kind = "shop", shop = id })
 		end)
 	end
-	PlayerData.onReady(function(player)
-		player.CharacterAdded:Connect(function(character)
-			character:WaitForChild("Humanoid", 10)
-			wear(player)
-		end)
-		wear(player)
-	end)
 	Players.PlayerRemoving:Connect(function(player)
 		lastAsk[player], lastDrink[player] = nil, nil
 	end)

@@ -16,7 +16,7 @@ return {
 		Coin = 60, Reputation = 20, Trophy = "sign",
 	},
 	warden = {
-		Title = "Warden of the Old Bridge",
+		Title = "Warden of the Old Bridge", Power = 240,
 		Type = "D-rank contract",
 		Summary = "Warden Orin holds a crossing in the eastern gorge. Break his guard and light the way.",
 		Requires = { "rain", "marker" }, Rank = "D",
@@ -26,7 +26,7 @@ return {
 	-- Dungeons are not on the board: you enter at the door. Each is the last step of its rank.
 	Dungeons = { "crypt", "archive", "rootvault" },
 	crypt = {
-		Title = "Bellkeeper's Crypt",
+		Title = "Bellkeeper's Crypt", Power = 220,
 		Type = "E-rank dungeon", Dungeon = true, Where = "far north",
 		Summary = "The crypt's bells have started ringing on their own. Silence the Bellkeeper.",
 		Requires = { "rain", "marker" }, Rank = "E",
@@ -41,7 +41,7 @@ return {
 		},
 	},
 	archive = {
-		Title = "Drowned Lantern Archive",
+		Title = "Drowned Lantern Archive", Power = 340,
 		Type = "D-rank dungeon", Dungeon = true, Where = "far south",
 		Summary = "Every lantern's record sank with the archive. Its keeper will not give them up.",
 		Requires = { "warden" }, Rank = "D",
@@ -56,7 +56,7 @@ return {
 		},
 	},
 	rootvault = {
-		Title = "Rainwood Rootvault",
+		Title = "Rainwood Rootvault", Power = 460,
 		Type = "C-rank dungeon", Dungeon = true, Where = "north-west Rainwood",
 		Summary = "Under the oldest tree in Rainwood, its guardian has turned on the forest.",
 		Requires = { "archive" }, Rank = "C",

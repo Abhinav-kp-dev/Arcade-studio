@@ -10,6 +10,7 @@ local Swords = require(Shared.Config.Swords)
 local SwordModels = require(Shared.SwordModels)
 local Actors = require(script.Parent.Actors)
 local PlayerData = require(script.Parent.PlayerData)
+local Wardrobe = require(script.Parent.Wardrobe)
 
 local Combat = {}
 
@@ -89,8 +90,11 @@ end
 
 type Blow = {
 	damage: number, stagger: number, range: number, minDot: number,
-	staggeredBonus: number?, power: string?,
+	staggeredBonus: number?, power: string?, burst: boolean?,
 }
+
+-- Land enough blows and your next third one breaks over everything around you.
+local OATH_FULL, OATH_PER_HIT = 100, 7
 
 -- One blow of a sword. `power` is set on the third blow of the combo (and on every blow for
 -- the riposte), and changes who it reaches and what it leaves behind.
@@ -100,7 +104,7 @@ local function strike(player: Player, blow: Blow)
 		return
 	end
 	local sword = Swords.get(Combat.swordId(player))
-	local damage = blow.damage * sword.damage
+	local damage = blow.damage * sword.damage * (1 + Wardrobe.stats(player).attack)
 	local stagger = blow.stagger * sword.stagger
 	local range, minDot, power = blow.range, blow.minDot, blow.power
 	local bonus = blow.staggeredBonus
@@ -178,6 +182,11 @@ local function strike(player: Player, blow: Blow)
 		end
 	end
 
+	-- every blow that lands fills your oath
+	if #places > 0 and not blow.burst then
+		player:SetAttribute("Oath", math.min(OATH_FULL, (player:GetAttribute("Oath") or 0) + #places * OATH_PER_HIT))
+	end
+
 	if total > 0 then
 		if power == "oathlight" then
 			heal(player, 8)
@@ -228,10 +237,23 @@ local function attack(player: Player)
 	local blow: Blow = {
 		damage = Balance.Attack.Damage[c.index], stagger = Balance.Attack.Stagger[c.index], range = sword.range, minDot = 0.25, power = power,
 	}
+	if c.index == 3 and (player:GetAttribute("Oath") or 0) >= OATH_FULL then
+		player:SetAttribute("Oath", 0)
+		blow.burst = true
+		blow.damage *= 3
+		blow.stagger *= 2
+		blow.range, blow.minDot = 15, -1
+	end
 	task.delay(impact, function()
 		-- The sword may have been put away between the swing and the landing.
 		if Swords.get(Combat.swordId(player)) ~= sword then
 			return
+		end
+		if blow.burst then
+			local root = body(player)
+			if root then
+				nearby(player, { kind = "oath", userId = player.UserId, position = root.Position })
+			end
 		end
 		strike(player, blow)
 		if power == "twin" then
@@ -246,7 +268,14 @@ local function attack(player: Player)
 	end)
 end
 
-local function dodge(player: Player)
+local function dodge(player: Player, kind: unknown)
+	if kind == "jump" then
+		-- nothing to decide here: just let the others see the somersault
+		if body(player) and offCooldown(player, "leap", 0.5) then
+			nearby(player, { kind = "dash", userId = player.UserId, style = "jump" })
+		end
+		return
+	end
 	if not body(player) or not offCooldown(player, "dodge", Balance.Dodge.Cooldown) then
 		return
 	end
@@ -339,6 +368,7 @@ end
 
 local function watch(player: Player)
 	player.CharacterAdded:Connect(function(character)
+		player:SetAttribute("Oath", 0)
 		giveSword(player, character)
 	end)
 	if player.Character then

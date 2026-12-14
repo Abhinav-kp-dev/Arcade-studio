@@ -51,20 +51,43 @@ local function blob(parent, size: Vector3, position: Vector3, color: Color3, mat
 end
 Scenery.blob = blob
 
+-- The valley's lantern: a round paper shade with gold caps, two red bands and a tassel, hung
+-- with its middle at `at`. Returns the shade, which is the part that glows.
+local GOLD = Color3.fromRGB(226, 178, 84)
+local CRIMSON = Color3.fromRGB(184, 46, 52)
+local PAPER = Color3.fromRGB(238, 150, 76)
+
+function Scenery.paperLantern(parent, at: CFrame, scale: number): Part
+	local upright = CFrame.Angles(0, 0, math.pi / 2)
+	local function piece(offset: Vector3, size: Vector3, color: Color3, material: Enum.Material, shape: Enum.PartType?): Part
+		local turn = if shape == Enum.PartType.Cylinder then upright else CFrame.identity
+		local part = Kit.part(parent, { size = size * scale, cf = at * CFrame.new(offset * scale) * turn, color = color, mat = material, shape = shape, collide = false, shadow = false })
+		part.CanQuery = false
+		part.CanTouch = false
+		return part
+	end
+	local glass = piece(Vector3.zero, Vector3.new(1.55, 1.8, 1.55), PAPER, Enum.Material.Neon)
+	glass.Name = "Glass"
+	local round = Instance.new("SpecialMesh")
+	round.MeshType = Enum.MeshType.Sphere
+	round.Parent = glass
+	-- cylinders lie along X, so their size reads (height, width, width)
+	for _, y in { 0.9, -0.9 } do
+		piece(Vector3.new(0, y, 0), Vector3.new(0.24, 0.82, 0.82), GOLD, Enum.Material.Metal, Enum.PartType.Cylinder)
+	end
+	for _, y in { 0.45, -0.45 } do
+		piece(Vector3.new(0, y, 0), Vector3.new(0.12, 1.4, 1.4), CRIMSON, Enum.Material.SmoothPlastic, Enum.PartType.Cylinder)
+	end
+	piece(Vector3.new(0, -1.15, 0), Vector3.one * 0.28, GOLD, Enum.Material.Metal, Enum.PartType.Ball)
+	piece(Vector3.new(0, -1.6, 0), Vector3.new(0.2, 0.7, 0.2), CRIMSON, Enum.Material.Fabric)
+	return glass
+end
+
 -- A lantern hanging on a cord. Used sparingly, on a few trees beside the paths.
 function Scenery.hangingLantern(parent, top: Vector3, drop: number)
 	Kit.part(parent, { size = Vector3.new(0.14, drop, 0.14), pos = top - Vector3.new(0, drop / 2, 0), color = Color3.fromRGB(150, 118, 70), mat = Enum.Material.Fabric, collide = false, shadow = false })
-	local at = top - Vector3.new(0, drop + 0.9, 0)
-	local glass = Kit.part(parent, { size = Vector3.new(1.3, 1.6, 1.3), pos = at, color = Color3.fromRGB(255, 190, 100), mat = Enum.Material.Neon, collide = false, shadow = false })
-	for _, y in { 0.95, -0.95 } do
-		Kit.part(parent, { size = Vector3.new(1.8, 0.3, 1.8), pos = at + Vector3.new(0, y, 0), color = DARKWOOD, mat = Enum.Material.Metal, collide = false, shadow = false })
-	end
-	for _, x in { -0.7, 0.7 } do
-		for _, z in { -0.7, 0.7 } do
-			Kit.part(parent, { size = Vector3.new(0.14, 1.7, 0.14), pos = at + Vector3.new(x, 0, z), color = DARKWOOD, mat = Enum.Material.Metal, collide = false, shadow = false })
-		end
-	end
-	-- No PointLight here: this close to the crown it turns the leaves gold. The neon glass glows by itself.
+	-- No PointLight here: this close to the crown it turns the leaves gold. The neon glows by itself.
+	Scenery.paperLantern(parent, CFrame.new(top - Vector3.new(0, drop + 1.1, 0)), 1.05)
 end
 
 -- No two crowns alike: each clump is nudged, resized and shaded, and some trees lose one.
@@ -242,21 +265,46 @@ function Scenery.tuft(parent, pos: Vector3, rng: Random)
 	end
 end
 
--- A hanging lantern on a post. Returns a function that lights or dims it.
+-- A street lantern: a slim post whose crook curls over to hold a paper lantern. Returns a
+-- function that lights or dims it.
 function Scenery.lantern(parent, pos: Vector3, lit: boolean): (boolean) -> ()
-	Kit.pillar(parent, pos + Vector3.new(0, 3, 0), 6, 0.5, DARKWOOD, Enum.Material.Wood)
-	Kit.part(parent, { size = Vector3.new(2, 0.35, 0.35), pos = pos + Vector3.new(0.8, 5.9, 0), color = DARKWOOD, mat = Enum.Material.Wood })
-	local glass = Kit.part(parent, { name = "Glass", size = Vector3.new(1, 1.3, 1), pos = pos + Vector3.new(1.6, 4.8, 0), color = WARM, mat = Enum.Material.Neon, collide = false })
-	Kit.part(parent, { size = Vector3.new(1.4, 0.3, 1.4), pos = pos + Vector3.new(1.6, 5.6, 0), color = DARKWOOD, mat = Enum.Material.Metal, collide = false })
-	Kit.part(parent, { size = Vector3.new(1.2, 0.2, 1.2), pos = pos + Vector3.new(1.6, 4.05, 0), color = DARKWOOD, mat = Enum.Material.Metal, collide = false })
+	local LACQUER = Color3.fromRGB(58, 40, 44)
+	local function wood(size: Vector3, cf: CFrame, collide: boolean?): Part
+		return Kit.part(parent, { size = size, cf = cf, color = LACQUER, mat = Enum.Material.Wood, collide = collide == true })
+	end
+	Kit.pillar(parent, pos + Vector3.new(0, 0.3, 0), 0.6, 1.2, Color3.fromRGB(120, 116, 130), Enum.Material.Slate)
+	wood(Vector3.new(0.42, 6.4, 0.42), CFrame.new(pos + Vector3.new(0, 3.5, 0)), true)
+	wood(Vector3.new(0.34, 1.2, 0.34), CFrame.new(pos + Vector3.new(0.36, 7.05, 0)) * CFrame.Angles(0, 0, -0.75))
+	wood(Vector3.new(1.3, 0.3, 0.3), CFrame.new(pos + Vector3.new(1.3, 7.45, 0)))
+	wood(Vector3.new(0.3, 0.55, 0.3), CFrame.new(pos + Vector3.new(2.02, 7.2, 0)) * CFrame.Angles(0, 0, 0.35))
+	Kit.part(parent, { size = Vector3.new(0.08, 0.8, 0.08), pos = pos + Vector3.new(1.5, 6.95, 0), color = Color3.fromRGB(196, 150, 80), mat = Enum.Material.Fabric, collide = false, shadow = false })
+	local glass = Scenery.paperLantern(parent, CFrame.new(pos + Vector3.new(1.5, 5.5, 0)), 1)
 	local light = Kit.light(glass, WARM, 18, 0.8)
 	local function set(on: boolean)
 		glass.Material = if on then Enum.Material.Neon else Enum.Material.Glass
-		glass.Color = if on then WARM else Color3.fromRGB(74, 78, 96)
+		glass.Color = if on then Color3.fromRGB(238, 150, 76) else Color3.fromRGB(74, 78, 96)
 		light.Enabled = on
 	end
 	set(lit)
 	return set
+end
+
+-- A low stone lantern with a curved roof, for gardens.
+function Scenery.stoneLantern(parent, pos: Vector3)
+	local STONE_PALE = Color3.fromRGB(168, 162, 170)
+	Kit.pillar(parent, pos + Vector3.new(0, 0.25, 0), 0.5, 2.2, STONE, Enum.Material.Slate)
+	Kit.pillar(parent, pos + Vector3.new(0, 1.5, 0), 2, 0.8, STONE_PALE, Enum.Material.Limestone)
+	Kit.pillar(parent, pos + Vector3.new(0, 2.65, 0), 0.3, 1.9, STONE, Enum.Material.Slate)
+	local glow = Kit.part(parent, { size = Vector3.new(1, 0.95, 1), pos = pos + Vector3.new(0, 3.28, 0), color = Color3.fromRGB(232, 160, 90), mat = Enum.Material.Neon, collide = false, shadow = false })
+	for _, x in { -0.56, 0.56 } do
+		for _, z in { -0.56, 0.56 } do
+			Kit.part(parent, { size = Vector3.new(0.22, 1, 0.22), pos = pos + Vector3.new(x, 3.28, z), color = STONE_PALE, mat = Enum.Material.Limestone, collide = false })
+		end
+	end
+	Kit.pillar(parent, pos + Vector3.new(0, 3.92, 0), 0.28, 2.6, STONE, Enum.Material.Slate).CanCollide = false
+	Kit.pillar(parent, pos + Vector3.new(0, 4.22, 0), 0.34, 1.5, STONE, Enum.Material.Slate).CanCollide = false
+	Kit.part(parent, { shape = Enum.PartType.Ball, size = Vector3.one * 0.55, pos = pos + Vector3.new(0, 4.62, 0), color = STONE_PALE, mat = Enum.Material.Limestone, collide = false })
+	Kit.light(glow, Color3.fromRGB(255, 186, 110), 14, 0.7)
 end
 
 function Scenery.fence(parent, a: Vector3, b: Vector3)

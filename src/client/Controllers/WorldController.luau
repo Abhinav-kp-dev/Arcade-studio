@@ -31,9 +31,12 @@ local function nameTag(other: Player, character: Model)
 	local gui = Theme.make("BillboardGui", { Name = "NameTag", Size = UDim2.fromOffset(160, 30), StudsOffsetWorldSpace = Vector3.new(0, 2.4, 0), MaxDistance = 70, Adornee = head, Parent = head })
 	local label = Theme.text({ Text = "", Font = Theme.Bold, TextSize = 14, RichText = true, TextStrokeTransparency = 0.35, Size = UDim2.fromScale(1, 1), Parent = gui })
 	local function write()
-		label.Text = `<font color="#f5c86c">[{other:GetAttribute("Rank") or "E"}]</font> {other.DisplayName}`
+		local power = other:GetAttribute("Power")
+		local ready = if power then `  <font color="#9fe0ff">⚔{power}</font>` else ""
+		label.Text = `<font color="#f5c86c">[{other:GetAttribute("Rank") or "E"}]</font> {other.DisplayName}{ready}`
 	end
 	other:GetAttributeChangedSignal("Rank"):Connect(write)
+	other:GetAttributeChangedSignal("Power"):Connect(write)
 	write()
 end
 
@@ -279,9 +282,9 @@ end
 -- Each dungeon has its own light and air, seen only while you are inside it.
 local function ambience()
 	local looks = {
-		crypt = { clock = 15.4, ambient = Color3.fromRGB(128, 116, 112), air = Color3.fromRGB(198, 214, 236), density = 0.26 },
-		archive = { clock = 20.4, ambient = Color3.fromRGB(72, 110, 122), air = Color3.fromRGB(78, 170, 178), density = 0.36 },
-		rootvault = { clock = 16.8, ambient = Color3.fromRGB(116, 104, 132), air = Color3.fromRGB(190, 176, 224), density = 0.3 },
+		crypt = { clock = 18.1, ambient = Color3.fromRGB(176, 180, 214), air = Color3.fromRGB(150, 160, 220), density = 0.26 },
+		archive = { clock = 20.4, ambient = Color3.fromRGB(150, 196, 204), air = Color3.fromRGB(110, 196, 204), density = 0.3 },
+		rootvault = { clock = 18.1, ambient = Color3.fromRGB(182, 158, 208), air = Color3.fromRGB(200, 160, 220), density = 0.28 },
 	}
 	-- The clock and haze are redrawn every frame by EffectsController, which reads them from
 	-- these attributes while you are inside.

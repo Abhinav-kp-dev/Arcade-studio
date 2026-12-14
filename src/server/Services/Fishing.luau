@@ -10,6 +10,7 @@ local Config = require(Shared.Config.Fishing)
 local Layout = require(Shared.Layout)
 local Remotes = require(Shared.Remotes)
 local PlayerData = require(script.Parent.PlayerData)
+local Bounties = require(script.Parent.Bounties)
 local World = require(script.Parent.WorldService)
 
 local Fishing = {}
@@ -167,6 +168,9 @@ local function land(player: Player, line)
 			end
 		end
 	end)
+	if catch.coin > 0 then
+		Bounties.record(player, "fish", "fish")
+	end
 	local text = `You caught: {catch.name} ({string.format("%.1f", kg)} kg)`
 	if paid > 0 then
 		text ..= `  +{paid} coin`
