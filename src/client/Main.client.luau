@@ -13,8 +13,13 @@ for _, name in { "InputController", "ActorController", "WorldController", "Spiri
 	task.spawn(require(Controllers:WaitForChild(name)).start)
 end
 
+task.spawn(require(script.Parent:WaitForChild("Visuals"):WaitForChild("Device")).start)
 task.spawn(require(script.Parent:WaitForChild("Visuals"):WaitForChild("Cloth")).start)
 task.spawn(require(script.Parent:WaitForChild("Visuals"):WaitForChild("Ambient")).start)
+task.spawn(require(script.Parent:WaitForChild("Visuals"):WaitForChild("Trails")).start)
+
+-- The crypt's sculpted models are fetched ahead, so its walls are not blank on the way in.
+task.spawn(require(script.Parent.Visuals:WaitForChild("Preload")).start)
 
 -- The first profile may have arrived before every listener existed, so ask for it once more.
 require(Shared.Remotes).get("Ready"):FireServer()

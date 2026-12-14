@@ -15,6 +15,7 @@ local Remotes = require(Shared.Remotes)
 local Swords = require(Shared.Config.Swords)
 local Swings = require(script.Parent.Parent.Visuals.Swings)
 local Slash = require(script.Parent.Parent.Visuals.Slash)
+local Device = require(script.Parent.Parent.Visuals.Device)
 
 local EffectsController = {}
 
@@ -663,7 +664,7 @@ local function startAmbience()
 		if Workspace:FindFirstChild("LanternOath") then
 			Lighting.ClockTime = Lighting:GetAttribute("DungeonClock") or DAY + (NIGHT - DAY) * dusk
 		end
-		rain.Rate = if wet > 0.05 then 650 * wet else 0
+		rain.Rate = if wet > 0.05 then 650 * wet * Device.particles else 0
 		rainSound.Volume = 0.45 * wet
 		shade.Brightness = 0.02 * wet
 		shade.Saturation = -0.2 * wet

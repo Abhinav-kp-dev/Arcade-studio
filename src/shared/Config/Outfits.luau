@@ -38,7 +38,7 @@ Outfits.List = {
 	dawnfire = {
 		name = "Dawnfire Sovereign", tier = "S", price = 3500, rank = "B", materials = { crystal = 10, ember = 10, leaf = 8 },
 		defense = 0.3, health = 110, attack = 0.22, speed = 3, durability = 260, color = C(255, 214, 120),
-		about = "Worn by whoever relights the valley. Its wings are made of morning.",
+		about = "Worn by whoever relights the valley. Morning stands behind it in a ring.",
 	},
 }
 

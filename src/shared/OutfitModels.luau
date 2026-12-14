@@ -4,6 +4,10 @@
 -- A body is a table of segments { part, offset, size }: Head, UpperTorso, LowerTorso, and
 -- L/R UpperArm, LowerArm, UpperLeg, LowerLeg. Every piece is sized from its segment, so it fits
 -- any avatar. Front is -Z. Welds named "Sway" or "Flap" are moved by the client.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Meshes = require(script.Parent.Config.OutfitMeshes)
+
 local OutfitModels = {}
 
 local C = Color3.fromRGB
@@ -77,6 +81,66 @@ function OutfitModels.mannequin(base: CFrame, parent: Instance): { [string]: any
 	seg("UpperTorso", V(0, 3.4, 0), V(2, 1.4, 1))
 	seg("Head", V(0, 4.7, 0), V(1.2, 1.2, 1.2), true)
 	return body
+end
+
+---------------------------------------------------------------- sculpted outfits
+-- The sizes the meshes were modelled round: a standard blocky R15 avatar.
+local MODELLED = {
+	UpperTorso = V(2, 1.6, 1), LowerTorso = V(2, 0.4, 1),
+	LeftUpperArm = V(1, 1.17, 1), LeftLowerArm = V(1, 1.05, 1), RightUpperArm = V(1, 1.17, 1), RightLowerArm = V(1, 1.05, 1),
+	LeftUpperLeg = V(1, 1.22, 1), LeftLowerLeg = V(1, 1.19, 1), RightUpperLeg = V(1, 1.22, 1), RightLowerLeg = V(1, 1.19, 1),
+}
+
+-- Holds `part` at `offset` from a segment: welded for a player, anchored for a mannequin.
+local function hang(seg: any, part: BasePart, offset: CFrame, welded: boolean, swing: any?)
+	local c0 = seg.offset * offset
+	part.CFrame = seg.part.CFrame * c0
+	part.Anchored = not welded
+	if welded then
+		local weld = Instance.new("Weld")
+		weld.Name = if swing then "Sway" else "Weld"
+		weld.Part0 = seg.part
+		weld.Part1 = part
+		weld.C0 = c0
+		if swing then
+			weld:SetAttribute("Base", c0)
+			weld:SetAttribute("Hinge", seg.offset * CF(swing.hinge))
+			weld:SetAttribute("Phase", swing.phase)
+			weld:SetAttribute("Amount", swing.amount)
+			weld:SetAttribute("Heavy", swing.heavy)
+			weld:SetAttribute("Side", swing.side)
+		end
+		weld.Parent = part
+	end
+end
+
+-- The sculpted version of an outfit, stretched to fit the body. False if it is not uploaded
+-- or has not loaded.
+local function sculpted(id: string, body: { [string]: any }, folder: Instance, welded: boolean): boolean
+	local info = Meshes[id]
+	local kit = info and ReplicatedStorage:FindFirstChild("ArtKit")
+	local template = kit and kit:FindFirstChild("outfit_" .. id)
+	if not template then
+		return false
+	end
+	for index, mesh in info do
+		local seg = body[mesh.segment]
+		local source = template:FindFirstChild(mesh.key)
+		if seg and source then
+			local fit = seg.size / MODELLED[mesh.segment]
+			local part = source:Clone() :: BasePart
+			-- Named for the garment, never like a body part: the Animator finds joints by name.
+			part.Name = "Garment_" .. mesh.key
+			part.Size = mesh.size * fit
+			local swing = mesh.swing and {
+				hinge = mesh.swing.hinge * fit, heavy = mesh.swing.heavy, amount = mesh.swing.amount,
+				side = mesh.swing.side, phase = index * 0.7,
+			}
+			hang(seg, part, CF(mesh.offset * fit), welded, swing)
+			part.Parent = folder
+		end
+	end
+	return true
 end
 
 ---------------------------------------------------------------- the maker
@@ -405,6 +469,15 @@ function designs.dawnfire(piece, size)
 	particles(auraBox(piece, size), light, 14, 0.42, 1.6, 1.2, -1.2)
 end
 
+-- color, rate, size, life, speed, fall
+local AURAS: { [string]: { any } } = {
+	willow = { C(170, 232, 110), 3, 0.24, 1.4, 0.5, 1.4 },
+	tidewater = { C(150, 230, 255), 4, 0.22, 1.1, 0.7, 2.6 },
+	emberguard = { C(255, 140, 50), 5, 0.24, 1.2, 0.8, -2.6 },
+	starfall = { C(150, 214, 255), 6, 0.26, 1.5, 0.7, 1 },
+	dawnfire = { C(255, 224, 140), 7, 0.3, 1.6, 0.9, -1 },
+}
+
 -- Dresses `body` in an outfit, putting the parts in a new model under `parent`.
 function OutfitModels.dress(id: string, body: { [string]: any }, parent: Instance, welded: boolean): Model?
 	local design = designs[id]
@@ -414,7 +487,15 @@ function OutfitModels.dress(id: string, body: { [string]: any }, parent: Instanc
 	local model = Instance.new("Model")
 	model.Name = "LanternOutfit"
 	local piece, size = maker(body, model, welded)
-	design(piece, size)
+	if sculpted(id, body, model, welded) then
+		-- the sculpted outfits keep the drifting motes of their rank, a little quieter
+		local aura = AURAS[id]
+		if aura then
+			particles(auraBox(piece, size), table.unpack(aura))
+		end
+	else
+		design(piece, size)
+	end
 	model.Parent = parent
 	return model
 end

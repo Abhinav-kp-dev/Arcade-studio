@@ -80,6 +80,14 @@ function draw.help(p)
 	return label
 end
 
+function draw.gear(p)
+	for _, turn in { 0, 45, 90, 135 } do
+		shape(p, 50, 50, 18, 82, turn, 0.2)
+	end
+	shape(p, 50, 50, 58, 58, 0, 0.5)
+	shape(p, 50, 50, 24, 24, 0, 0.5, Theme.Ink)
+end
+
 function draw.travel(p)
 	shape(p, 50, 34, 46, 46, 45, 0.12, Theme.Gold) -- roof
 	shape(p, 50, 62, 56, 44, 0, 0.12)

@@ -11,3 +11,9 @@ tools/trees/
 # Generated pet models (rebuild with tools/make_pets.py)
 tools/pets/
 __pycache__/
+# Generated crypt models (rebuild with tools/make_crypt_*.py)
+tools/crypt/
+tools/props/
+# Generated outfit models and trail images (rebuild with tools/make_outfits.py, tools/make_trail_textures.py)
+tools/outfits/*.glb
+tools/trails/

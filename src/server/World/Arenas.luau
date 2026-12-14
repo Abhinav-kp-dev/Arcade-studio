@@ -306,6 +306,8 @@ end
 for kind, builder in Dungeons.Builders do
 	builders[kind] = builder
 end
+-- The Bellkeeper's Crypt has its own builder. Delete this line to fall back to the old one.
+builders.crypt = require(script.Parent.Crypt).Build
 
 -- Builds a fresh arena under `parent` and returns its handles.
 function Arenas.create(parent: Instance, kind: string, slot: number): any

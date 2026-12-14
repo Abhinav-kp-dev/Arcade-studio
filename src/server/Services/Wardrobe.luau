@@ -11,6 +11,7 @@ local Ranks = require(Shared.Config.Ranks)
 local Remotes = require(Shared.Remotes)
 local Swords = require(Shared.Config.Swords)
 local PlayerData = require(script.Parent.PlayerData)
+local Trails = require(script.Parent.Trails)
 
 local Wardrobe = {}
 
@@ -65,6 +66,7 @@ function Wardrobe.dress(player: Player)
 			return
 		end
 		local data = profile(player)
+		Trails.tag(player) -- the trail goes with whatever is now worn
 		local old = character:FindFirstChild("LanternOutfit")
 		if old then
 			old:Destroy()
@@ -76,8 +78,11 @@ function Wardrobe.dress(player: Player)
 		local model = OutfitModels.dress(id, OutfitModels.bodyOf(character), character, true)
 		if model and (data.outfits[id] or 0) <= 0 then
 			for _, d in model:GetDescendants() do
+				-- a torn outfit loses its glow
 				if d:IsA("ParticleEmitter") then
-					d.Enabled = false -- a torn outfit loses its glow
+					d.Enabled = false
+				elseif d:IsA("BasePart") and d.Material == Enum.Material.Neon then
+					d.Material = Enum.Material.SmoothPlastic
 				end
 			end
 		end

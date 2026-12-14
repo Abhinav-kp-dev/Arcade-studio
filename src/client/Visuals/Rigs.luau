@@ -7,6 +7,7 @@ local Workspace = game:GetService("Workspace")
 local PetModels = require(ReplicatedStorage:WaitForChild("Shared").Config.PetModels)
 local Pets = require(script.Parent.Pets)
 local Monsters = require(script.Parent.Monsters)
+local CryptMonsters = require(script.Parent.CryptMonsters)
 
 local Rigs = {}
 
@@ -255,6 +256,9 @@ end
 for kind, spec in Monsters.specs do
 	specs[kind] = spec
 end
+for kind, spec in CryptMonsters.specs do
+	specs[kind] = spec
+end
 
 -- Which generated model stands for each creature or character.
 local MESHES = { husk = "husk", orin = "orin", mira = "captain", nera = "surveyor", rook = "rival", dummy = "dummy" }
@@ -264,6 +268,55 @@ local function newRig(kind: string)
 	local model = Instance.new("Model")
 	model.Name = kind
 	return { model = model, joints = {}, parts = {}, colors = {}, alphas = {}, mesh = false }
+end
+
+-- A sculpted crypt monster or the Bellkeeper: each mesh is named after the joint it rides on
+-- (with _glow or _crystal for the lit ones), in the same rig space as the part-built joints.
+local function fromSculpt(kind: string, parent: Instance)
+	local make = specs[kind]
+	local kit = ReplicatedStorage:FindFirstChild("ArtKit")
+	local template = kit and kit:FindFirstChild("crypt_" .. kind)
+	if not make or not template then
+		return nil
+	end
+	local rig = newRig(kind)
+	rig.mesh = true
+	local joints: { [string]: any } = {}
+	local lit: { [string]: boolean } = {} -- joints that carry a light in the part-built version
+	for _, spec in make() do
+		for _, s in spec.parts do
+			if s.light then
+				lit[spec.name] = true
+			end
+		end
+		local from = spec.parent and joints[spec.parent]
+		local entry = { name = spec.name, parent = spec.parent, pivot = spec.pivot, world = (from and from.world or V(0, 0, 0)) + spec.pivot, built = {} }
+		joints[spec.name] = entry
+		table.insert(rig.joints, entry)
+	end
+	for _, source in template:GetChildren() do
+		local entry = joints[string.match(source.Name, "^[^_]+") :: string]
+		if not entry then
+			warn(`[Rigs] {kind} has no joint for mesh {source.Name}`)
+			continue
+		end
+		local part = (source :: BasePart):Clone()
+		part.Parent = rig.model
+		table.insert(entry.built, { part = part, offset = CFrame.new(-entry.world) * part.CFrame })
+		table.insert(rig.parts, part)
+		rig.colors[part] = part.Color
+		rig.alphas[part] = part.Transparency
+		if lit[entry.name] and string.find(source.Name, "_glow", 1, true) then
+			lit[entry.name] = nil
+			local light = Instance.new("PointLight")
+			light.Color = part.Color
+			light.Range = 10
+			light.Brightness = 0.7
+			light.Parent = part
+		end
+	end
+	rig.model.Parent = parent
+	return rig
 end
 
 -- Builds a jointed rig from a template whose parts are named after body segments.
@@ -452,7 +505,10 @@ function Rigs.build(kind: string, style: string?, parent: Instance)
 	local key = if named then style or "mira" else kind
 	-- Training dummies with a look of their own are built from parts, not the mesh.
 	local dummyLook = kind == "dummy" and style ~= nil and specs[style :: string] ~= nil
-	local meshRig = if kind == "spirit" then fromPet(style or "fox", parent) elseif dummyLook then nil else fromTemplate(kind, key, parent)
+	local meshRig = if kind == "spirit"
+		then fromPet(style or "fox", parent)
+		elseif dummyLook then nil
+		else fromSculpt(kind, parent) or fromTemplate(kind, key, parent)
 	if meshRig then
 		return meshRig
 	end

@@ -31,8 +31,14 @@ return {
 		Summary = "The crypt's bells have started ringing on their own. Silence the Bellkeeper.",
 		Requires = { "rain", "marker" }, Rank = "E",
 		Coin = 90, Reputation = 40, Trophy = "bellcharm",
-		Waves = { { "stoneling", "bellbat", "bellbat" }, { "stoneling", "stoneling", "bellbat", "bellbat" } },
-		Boss = "bellkeeper", Adds = {},
+		-- each hall sends its waves one after another; the next comes when the last has fallen
+		Halls = {
+			{ { "sprite" }, { "pebble", "sprite" } },
+			{ { "stalker", "sentry" }, { "stalker", "sentry" } },
+		},
+		-- what the Bellkeeper's Toll calls, in order. Never more than these, whatever the party.
+		Toll = { "ringer", "warden" },
+		Boss = "bellkeeper",
 		Loot = { crystal = 4, iron = 4 },
 		Lines = {
 			Enter = { { "Surveyor Nera", "These bells were hung to count the lost. Something down there is still counting." } },

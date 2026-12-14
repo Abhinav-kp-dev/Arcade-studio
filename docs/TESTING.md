@@ -167,7 +167,60 @@ teleports to step out of marks, so it dodges faster than a person can.
 | Outlines: 8 in an eight-foe arena, none on training dummies, and the white hit flash still fires | Pass |
 | No script errors in these runs | Pass |
 
+## Results for the costume trails (one player, Studio)
+
+| Check | Result |
+|---|---|
+| All six trails appear while running and stop when you stand still | Pass |
+| OFF removes ribbons and particles at once, moving or idle; ON brings them back | Pass (mouse, simulated iPhone tap) |
+| Controller D-pad down opens Settings, B closes it | Pass (keys sent by Studio, no real pad) |
+| Two quick taps leave the switch matching the trail | Pass |
+| Server ignores wrong values and changes faster than 0.5 s | Pass |
+| OFF survives a respawn; a torn outfit has no trail until mended | Pass |
+| No pile-up after 20 toggles, six outfit changes and respawns | Pass |
+
+Not tested: two players, rejoining (Studio cannot save), switching the toggle with a real
+controller, frame rate on a real phone. Footprints were dropped on request.
+
+## Results for the remodelled outfits (one player, Studio)
+
+The six outfits are sculpted by `tools/make_outfits.py` and uploaded from `tools/outfits`
+(ids in `tools/outfits/ids.json`, written into the game by `tools/write_outfit_models.py`).
+
+| Check | Result |
+|---|---|
+| All six load as meshes, are worn from the shop and survive a respawn | Pass |
+| Stats, names, tiers and prices unchanged | Pass |
+| Hanging pieces stir at rest, stream back when running, lift in a jump and settle | Pass (measured with the Traveller and the old S outfit) |
+| Take off and wear again at the counter | Pass (Traveller) |
+| Shop window and Traveller on a simulated iPhone 14 | Pass |
+
+## Results for the phone tuning (one player, Studio's device simulator)
+
+| Check | Result |
+| --- | --- |
+| iPhone 7 and Samsung Galaxy A06, town and crypt: smallest HUD text 11 px or more | Pass |
+| No HUD panel takes a touch meant for the jump button or the move stick (town) | Pass |
+| Crypt played to the chest after the changes, desktop view, no script errors | Pass |
+
+What phones now get: fewer particles and monster outlines, far monsters animated every third
+frame, a lighter dungeon, larger small text and a narrower speech box. For everyone, the server
+turns off touch checks and the shadows of very small parts. The simulator has the phone's screen
+size only, so frame rate and heat still need a real phone.
+
+## Results for the sculpted crypt (one player, Studio, desktop view)
+
+| Check | Result |
+| --- | --- |
+| All 23 uploaded models load with their texture maps | Pass |
+| Crypt played from the door to the chest: waves, gates, boss, chest, rank D, no script errors | Pass |
+| Camera stops at door frames, pillars and closed gates (checked at the first hall's gate) | Pass |
+
 ## Not tested
+- [ ] Two or more players seeing each other's outfits and cloth
+- [ ] Frame rate on a real phone: an outfit is 31,000 to 47,000 triangles
+- [ ] Sword swings and the dodge flip in the long coats (watch for clipping)
+- [ ] A torn sculpted outfit, by eye
 - [ ] A person fighting the three dungeons at normal health with the new monster levels (balance)
 - [ ] The oath burst's triple damage against a live enemy, and how often the meter fills in a real fight
 - [ ] Outfit capes, tails and wings moving on another player's screen

@@ -15,6 +15,7 @@ local Remotes = require(Shared.Remotes)
 
 local Theme = require(script.Parent.Parent:WaitForChild("UI").Theme)
 local ActorController = require(script.Parent.ActorController)
+local Device = require(script.Parent.Parent.Visuals.Device)
 
 local WorldController = {}
 
@@ -282,7 +283,7 @@ end
 -- Each dungeon has its own light and air, seen only while you are inside it.
 local function ambience()
 	local looks = {
-		crypt = { clock = 18.1, ambient = Color3.fromRGB(176, 180, 214), air = Color3.fromRGB(150, 160, 220), density = 0.26 },
+		crypt = { clock = 18.2, ambient = Color3.fromRGB(172, 162, 170), air = Color3.fromRGB(146, 134, 164), density = 0.2 },
 		archive = { clock = 20.4, ambient = Color3.fromRGB(150, 196, 204), air = Color3.fromRGB(110, 196, 204), density = 0.3 },
 		rootvault = { clock = 18.1, ambient = Color3.fromRGB(182, 158, 208), air = Color3.fromRGB(200, 160, 220), density = 0.28 },
 	}
@@ -296,7 +297,9 @@ local function ambience()
 		Lighting:SetAttribute("DungeonHaze", look and look.density)
 		if look and air then
 			saved = saved or { ambient = Lighting.Ambient, outdoor = Lighting.OutdoorAmbient, color = air.Color, decay = air.Decay }
-			Lighting.Ambient, Lighting.OutdoorAmbient = look.ambient, look.ambient
+			-- a phone is often played somewhere bright, so its dungeons are lit a little higher
+			local ambient = if Device.handheld then look.ambient:Lerp(Color3.new(1, 1, 1), 0.22) else look.ambient
+			Lighting.Ambient, Lighting.OutdoorAmbient = ambient, ambient
 			air.Color, air.Decay = look.air, look.ambient
 		elseif saved and air then
 			Lighting.Ambient, Lighting.OutdoorAmbient = saved.ambient, saved.outdoor
@@ -366,6 +369,9 @@ function WorldController.start()
 	ring.Parent = Workspace
 
 	local veils: { [string]: BasePart } = {}
+	-- Some doors have no veil. Searching the whole town for one every frame is dear on a phone,
+	-- so a miss is left alone for a few seconds.
+	local lookAgain: { [string]: number } = {}
 	RunService.RenderStepped:Connect(function()
 		local t = os.clock()
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
@@ -383,11 +389,14 @@ function WorldController.start()
 		local town = world and world:FindFirstChild("Town")
 		for _, kind in Contracts.Order do
 			local veil = veils[kind]
-			if not veil or not veil.Parent then
+			if (not veil or not veil.Parent) and t >= (lookAgain[kind] or 0) then
 				veil = town and town:FindFirstChild("Veil_" .. kind, true) :: BasePart?
 				veils[kind] = veil :: any
+				if not veil then
+					lookAgain[kind] = t + 3
+				end
 			end
-			if veil then
+			if veil and veil.Parent then
 				local wanted = mission.active and mission.contract == kind and not mission.inside
 				veil.Color = if wanted then Color3.fromRGB(255, 206, 110) else Color3.fromRGB(120, 170, 230)
 				veil.Transparency = if wanted then 0.2 + math.sin(t * 3) * 0.1 else 0.8

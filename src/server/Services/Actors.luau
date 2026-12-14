@@ -17,6 +17,7 @@ local Footing = require(script.Parent.Footing)
 local Actors = {}
 
 local active: { [any]: true } = {}
+local areaBusy: { [string]: number } = {} -- run id -> when its current area attack is over
 local invulnUntil: { [Player]: number } = {}
 
 local function now(): number
@@ -102,7 +103,7 @@ function Actors.spawn(kind: string, position: Vector3, options: { [string]: any 
 		alive = true, passive = false, state = "idle", stateEnd = 0, nextAttack = now() + 1.2,
 		bounds = options.bounds, targets = options.targets, home = position,
 		phase = 1, pattern = 0, staggerCount = 0, onDeath = options.onDeath, attack = nil,
-		wild = options.wild == true, aggro = options.aggro or cfg.Aggro, hitters = {},
+		wild = options.wild == true, aggro = options.aggro or cfg.Aggro, hitters = {}, runId = options.runId,
 	}
 	active[actor] = true
 	return actor
@@ -123,7 +124,12 @@ local function livingTargets(actor)
 		local character = player.Character
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local hrp = character and character:FindFirstChild("HumanoidRootPart")
-		if humanoid and hrp and humanoid.Health > 0 and not Layout.inTown(hrp.Position, 2) then
+		-- A leashed creature only minds those inside its own hall (with a few studs to spare),
+		-- so it is never followed or struck from, or into, the next room.
+		local b = actor.cfg.Leash and actor.bounds
+		local within = not b
+			or (hrp and hrp.Position.X > b[1] - 8 and hrp.Position.X < b[2] + 8 and hrp.Position.Z > b[3] - 8 and hrp.Position.Z < b[4] + 8)
+		if humanoid and hrp and within and humanoid.Health > 0 and not Layout.inTown(hrp.Position, 2) then
 			table.insert(list, { player = player, position = hrp.Position })
 		end
 	end
@@ -301,9 +307,65 @@ local function shapeHits(attack, position: Vector3): boolean
 	return along >= -1 and along <= attack.b + 1 and side <= attack.a / 2 + 1
 end
 
-local function resolve(actor, attack)
+-- Whether nothing solid stands between a creature and a point. Creatures and players do not count.
+local sight = RaycastParams.new()
+sight.FilterType = Enum.RaycastFilterType.Exclude
+sight.RespectCanCollide = true
+local function blocked(from: Vector3, to: Vector3): RaycastResult?
+	local skip: { Instance } = { World.Actors }
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(skip, player.Character)
+		end
+	end
+	sight.FilterDescendantsInstances = skip
+	return Workspace:Raycast(from, to - from, sight)
+end
+
+local function canSee(actor, position: Vector3): boolean
+	return not actor.cfg.Sight or blocked(actor.root.Position + Vector3.new(0, 3, 0), Vector3.new(position.X, math.max(position.Y, actor.root.Position.Y + 2), position.Z)) == nil
+end
+
+-- A ring of sound spreading over the floor. It catches each player once, as its edge reaches
+-- them; a dodge at that moment, or a jump over it, lets it pass.
+local function spread(actor)
+	local pulse = actor.pulse
+	local radius = (now() - pulse.start) * pulse.speed
 	for _, t in livingTargets(actor) do
-		if shapeHits(attack, t.position) and math.abs(t.position.Y - actor.root.Position.Y) < 12 then
+		if not pulse.passed[t.player] then
+			local far = flat(t.position - pulse.origin).Magnitude
+			if math.abs(far - radius) <= pulse.band / 2 + 0.5 then
+				pulse.passed[t.player] = true
+				local hidden = actor.cfg.Sight and blocked(pulse.origin + Vector3.new(0, 3, 0), t.position) ~= nil
+				if t.position.Y - pulse.origin.Y < 5.5 and not hidden then
+					Actors.hurt(t.player, pulse.damage)
+				end
+			end
+		end
+	end
+	if radius >= pulse.max then
+		actor.pulse = nil
+		actor.root:SetAttribute("PulseAt", nil)
+	end
+end
+
+local function resolve(actor, attack)
+	if attack.shape == "summon" then
+		if actor.summon then
+			task.spawn(actor.summon, actor)
+		end
+		return
+	elseif attack.shape == "pulse" then
+		actor.pulse = { origin = attack.origin, start = now(), speed = attack.speed, max = attack.a, band = attack.b, damage = attack.damage, passed = {} }
+		actor.root:SetAttribute("PulseOrigin", attack.origin)
+		actor.root:SetAttribute("PulseSpeed", attack.speed)
+		actor.root:SetAttribute("PulseMax", attack.a)
+		actor.root:SetAttribute("PulseBand", attack.b)
+		actor.root:SetAttribute("PulseAt", now())
+		return
+	end
+	for _, t in livingTargets(actor) do
+		if shapeHits(attack, t.position) and math.abs(t.position.Y - actor.root.Position.Y) < 12 and canSee(actor, t.position) then
 			Actors.hurt(t.player, attack.damage)
 		end
 	end
@@ -423,11 +485,28 @@ local function startAttack(actor, target)
 		actor.pattern += 1
 		local cycle = cfg.Phases[math.min(actor.phase, #cfg.Phases)]
 		name = cycle[(actor.pattern - 1) % #cycle + 1]
+		-- nothing left to call: go on to the next move
+		if cfg.Attacks[name].shape == "summon" and not (actor.canSummon and actor.canSummon()) then
+			actor.pattern += 1
+			name = cycle[(actor.pattern - 1) % #cycle + 1]
+		end
 	end
 	local move = cfg.Attacks[name]
+	if move.area and actor.runId then
+		-- one area attack at a time, so there is always somewhere safe to stand
+		if (areaBusy[actor.runId] or 0) > now() then
+			if cfg.Phases then
+				actor.pattern -= 1
+			end
+			actor.nextAttack = now() + 0.4
+			return
+		end
+		areaBusy[actor.runId] = now() + move.windup + (if move.shape == "pulse" then move.a / move.speed else 0.35)
+	end
 	local attack = {
 		shape = move.shape, origin = pos, dir = dir, a = move.a, b = move.b or 0, spots = {},
 		windup = move.windup, recover = move.recover, damage = cfg.Damage * (move.mult or 1), pose = move.pose, dash = move.dash,
+		speed = move.speed,
 	}
 	if move.at == "front" then
 		attack.origin = pos + dir * 3.5
@@ -465,6 +544,12 @@ end
 local function dash(actor, attack)
 	local from = actor.root.Position
 	local to = from + attack.dir * attack.dash
+	if actor.cfg.Sight then
+		local hit = blocked(from + Vector3.new(0, 2, 0), to + Vector3.new(0, 2, 0))
+		if hit then
+			to = from + attack.dir * math.max(0, flat(hit.Position - from).Magnitude - 2)
+		end
+	end
 	local b = actor.bounds
 	if b then
 		to = Vector3.new(math.clamp(to.X, b[1], b[2]), to.Y, math.clamp(to.Z, b[3], b[4]))
@@ -492,6 +577,9 @@ local function step(actor, dt: number)
 	end
 	if actor.kind == "dummy" then
 		return
+	end
+	if actor.pulse then
+		spread(actor)
 	end
 	local moving = actor.dash
 	if moving then
@@ -535,12 +623,17 @@ local function step(actor, dt: number)
 
 	if not best then
 		-- A dungeon boss with nobody left standing recovers, so it cannot be worn down by falling.
-		if actor.cfg.Resets and actor.health < actor.maxHealth then
+		if actor.cfg.Resets and (actor.health < actor.maxHealth or actor.pattern > 0) then
 			actor.health, actor.stagger = actor.maxHealth, 0
 			actor.enraged = nil -- the last stand is earned again
 			actor.root:SetAttribute("Enraged", nil)
 			actor.root:SetAttribute("Health", actor.health)
 			actor.root:SetAttribute("Stagger", 0)
+			actor.phase, actor.pattern, actor.pulse = 1, 0, nil
+			actor.root:SetAttribute("PulseAt", nil)
+			if actor.onReset then
+				task.spawn(actor.onReset, actor)
+			end
 		end
 		if actor.wild and flat(actor.home - actor.root.Position).Magnitude <= 10 then
 			wander(actor, dt)
@@ -558,16 +651,30 @@ local function step(actor, dt: number)
 	local pos = actor.root.Position
 	local attackRange, keep = actor.cfg.Range, actor.cfg.Keep
 	local goal = best.position
+	local seen = canSee(actor, best.position)
 	if keep and bestDist < keep then
 		goal = pos + flat(pos - best.position).Unit * 6
 	end
 
-	if bestDist <= attackRange and t >= actor.nextAttack then
+	if bestDist <= attackRange and t >= actor.nextAttack and seen then
 		startAttack(actor, best)
 		return
 	end
 
-	local wantsMove = bestDist > attackRange - 1.5 or (keep ~= nil and bestDist < keep)
+	local wantsMove = not seen or bestDist > attackRange - 1.5 or (keep ~= nil and bestDist < keep)
+	-- Pushing at something and getting nowhere: step off to one side for a moment.
+	if actor.cfg.Unstick and wantsMove then
+		if t >= (actor.checkAt or 0) then
+			if actor.checkPos and flat(pos - actor.checkPos).Magnitude < actor.cfg.Speed * 0.25 then
+				local side = flat(best.position - pos).Unit:Cross(Vector3.yAxis) * (if math.random() < 0.5 then 1 else -1)
+				actor.detour, actor.detourUntil = pos + side * 10, t + 1
+			end
+			actor.checkAt, actor.checkPos = t + 1.5, pos
+		end
+		if t < (actor.detourUntil or 0) then
+			goal = actor.detour
+		end
+	end
 	move(actor, if wantsMove then goal else pos, actor.cfg.Speed * (if actor.enraged then 1.25 else 1), dt, best.position)
 	local state = if wantsMove then "move" else "idle"
 	if actor.state ~= state then

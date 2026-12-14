@@ -36,6 +36,7 @@ local function default()
 		maps = {}, -- dungeon maps bought, by dungeon id
 		bounties = { active = {}, ready = {} }, -- guild bounties held, and when each comes back
 		outfits = { rags = 30 }, outfit = "rags", -- durability left of each outfit owned, and the one worn
+		trail = true, -- whether the costume trail is shown
 	}
 end
 
@@ -85,7 +86,7 @@ function PlayerData.push(player: Player)
 		completed = data.completed, trophies = data.trophies, routes = data.routes,
 		spiritKind = data.spiritKind, spiritName = data.spiritName, lanterns = data.lanterns,
 		owned = data.owned, den = data.den, saving = entry.canSave,
-		maps = data.maps, outfits = data.outfits, outfit = data.outfit, materials = data.materials, forging = data.forging, passes = entry.passes, trial = entry.trial,
+		maps = data.maps, outfits = data.outfits, outfit = data.outfit, trail = data.trail, materials = data.materials, forging = data.forging, passes = entry.passes, trial = entry.trial,
 		swords = PlayerData.swords(player), sword = data.sword, vest = data.vest, tonics = data.tonics, treats = data.treats, bond = data.bond,
 	})
 	local stats = player:FindFirstChild("leaderstats")

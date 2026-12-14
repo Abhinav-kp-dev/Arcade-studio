@@ -4,7 +4,7 @@ local RunService = game:GetService("RunService")
 
 local NAMES = {
 	-- client -> server
-	"Attack", "Dodge", "Technique", "SpiritCommand", "Ping", "Board", "Party", "Den", "Spirit", "Travel", "Ready", "Shop", "Forge",
+	"Attack", "Dodge", "Technique", "SpiritCommand", "Ping", "Board", "Party", "Den", "Spirit", "Travel", "Ready", "Shop", "Forge", "Settings",
 	-- server -> client
 	"MissionState", "Fx", "Profile", "PartyState",
 }

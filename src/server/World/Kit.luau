@@ -16,6 +16,30 @@ local function apply(part: BasePart, parent: Instance, p: { [string]: any })
 	part.Parent = parent
 end
 
+-- Eases the load on phones: nothing here listens for touches (seats aside, which need them to
+-- be sat on), and a shadow from something tiny is never seen.
+local function lightenPart(item: Instance)
+	if item:IsA("BasePart") and not item:IsA("Seat") and not item:IsA("VehicleSeat") then
+		item.CanTouch = false
+		local size = item.Size
+		if item.CastShadow and size.X * size.Y * size.Z < 6 then
+			item.CastShadow = false
+		end
+	end
+end
+
+function Kit.lighten(root: Instance)
+	for _, item in root:GetDescendants() do
+		lightenPart(item)
+	end
+end
+
+-- The same for whatever is built under `root` from now on (arenas, home plots).
+function Kit.keepLight(root: Instance)
+	Kit.lighten(root)
+	root.DescendantAdded:Connect(lightenPart)
+end
+
 function Kit.part(parent: Instance, p: { [string]: any }): Part
 	local part = Instance.new("Part")
 	if p.shape then

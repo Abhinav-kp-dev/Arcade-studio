@@ -23,7 +23,7 @@ Sold at **Silk & Spark**, a boutique stall off the plaza, with every outfit show
 | C | Tidewater Haori | 250 + 4 tide shell | rank E | 12% | +25 | 6% | +1 | 90 | wide sleeves, water drops |
 | B | Emberguard Coat | 600 + 6 ember, 4 iron | rank D | 18% | +45 | 10% | +1 | 130 | long coat tails, embers |
 | A | Starfall Regalia | 1400 + 8 crystal, 6 ink shard | rank C | 24% | +70 | 15% | +2 | 180 | flowing cape, falling stars |
-| S | Dawnfire Sovereign | 3500 + 10 crystal, 10 ember, 8 moonleaf | rank B | 30% | +110 | 22% | +3 | 260 | wings of light, halo, aura |
+| S | Dawnfire Sovereign | 3500 + 10 crystal, 10 ember, 8 moonleaf | rank B | 30% | +110 | 22% | +3 | 260 | sun halo, aura |
 
 - **Defence** cuts the damage you take. **Attack** adds to sword damage. **Speed** adds to walking
   and running.
@@ -93,3 +93,14 @@ the same board. You may hold two at once; a finished one comes back after five m
 - Each boss arrives with a title card showing its name and level.
 - **Lantern Gardens**: a vermilion gate and arched bridge, blossom trees shedding petals, stone
   lanterns and fireflies.
+
+## Costume trails
+
+Each outfit leaves its own ribbons and particles while you move: Dustbound, Willow Wake, Tidal
+Thread, Ember Wake, Astral Drift and Dawn Ascension (`Config/Trails`, drawn by
+`client/Visuals/Trails`). They are only a look. Dustbound is kept light and shows nothing while you are on grass. **Settings** (the gear, or D-pad down on a pad) and
+the dress shop have a Costume Trail ON/OFF switch, saved with your profile.
+
+The images in `tools/trails` (from `tools/make_trail_textures.py`) are not uploaded yet, so
+ribbons are plain gradients and particles use Roblox's stock textures. After uploading, put the
+ids in `Trails.Textures`.

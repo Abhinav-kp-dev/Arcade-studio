@@ -16,14 +16,14 @@ local World = require(Services.WorldService)
 task.delay(30, World.open) -- whatever else goes wrong below, nobody is left waiting for ever
 
 -- Order matters: world and data first, Missions after the systems it wires together.
-for _, name in { "WorldService", "PlayerData", "Presence", "Actors", "Combat", "Spirits", "Parties", "Homes", "Journeys", "Wilds", "Wardrobe", "Bounties", "Shops", "Forge", "Fishing" } do
+for _, name in { "WorldService", "PlayerData", "Presence", "Actors", "Combat", "Spirits", "Parties", "Homes", "Journeys", "Wilds", "Trails", "Wardrobe", "Bounties", "Shops", "Forge", "Fishing" } do
 	require(Services[name]).start()
 end
 require(Services.Missions).start({
 	rain = require(Contracts.Rain),
 	marker = require(Contracts.Marker),
 	warden = require(Contracts.Warden),
-	crypt = require(Contracts.Dungeon),
+	crypt = require(Contracts.Crypt),
 	archive = require(Contracts.Dungeon),
 	rootvault = require(Contracts.Dungeon),
 })

@@ -110,17 +110,26 @@ end
 -- war hammer. Stands about fourteen studs.
 function specs.bellkeeper()
 	local stone, pale, dark = C(146, 146, 154), C(178, 176, 180), C(96, 96, 110)
-	local gold, red, blue = C(222, 176, 82), C(172, 46, 42), C(46, 74, 158)
+	local gold, red, blue = C(222, 176, 82), C(160, 36, 50), C(40, 44, 92)
 	local eye, gem, black = C(255, 168, 44), C(255, 200, 76), C(30, 26, 34)
 	local DIAMOND = A(0, 0, math.pi / 4)
-	-- The crystal mark: three shards over a bar, facing -Z.
-	local function mark(list, at: CFrame, k: number)
+	-- The faceted emblem on the chest: a jewel in a V of light, facing -Z.
+	local function crest(list, at: CFrame, k: number)
 		add(list,
-			B(V(0.42, 1.25, 0.14) * k, at * CF(0, 0.15 * k, 0), gem, NEON),
-			B(V(0.3, 0.3, 0.14) * k, at * CF(0, 0.78 * k, 0) * DIAMOND, gem, NEON),
-			B(V(0.28, 0.85, 0.12) * k, at * CF(-0.48 * k, -0.05 * k, 0) * A(0, 0, 0.45), gem, NEON),
-			B(V(0.28, 0.85, 0.12) * k, at * CF(0.48 * k, -0.05 * k, 0) * A(0, 0, -0.45), gem, NEON),
-			B(V(1.45, 0.18, 0.16) * k, at * CF(0, -0.55 * k, 0), gem, NEON)
+			B(V(0.8, 0.8, 0.2) * k, at * CF(0, 0.25 * k, 0) * DIAMOND, gem, NEON),
+			B(V(0.26, 1.35, 0.14) * k, at * CF(-0.55 * k, 0.05 * k, 0) * A(0, 0, 0.7), gem, NEON),
+			B(V(0.26, 1.35, 0.14) * k, at * CF(0.55 * k, 0.05 * k, 0) * A(0, 0, -0.7), gem, NEON),
+			B(V(0.34, 0.34, 0.16) * k, at * CF(0, -0.55 * k, 0) * DIAMOND, gem, NEON)
+		)
+	end
+	-- A bell, for the tabard and the cape, facing -Z.
+	local function toll(list, at: CFrame, k: number, color: Color3, material)
+		add(list,
+			E(V(0.9, 0.9, 0.14) * k, at * CF(0, 0.22 * k, 0), color, material),
+			B(V(0.9, 0.6, 0.14) * k, at * CF(0, -0.05 * k, 0), color, material),
+			B(V(1.3, 0.2, 0.16) * k, at * CF(0, -0.42 * k, 0), color, material),
+			E(V(0.3, 0.3, 0.14) * k, at * CF(0, -0.66 * k, 0), color, material),
+			E(V(0.24, 0.24, 0.14) * k, at * CF(0, 0.72 * k, 0), color, material)
 		)
 	end
 
@@ -151,8 +160,8 @@ function specs.bellkeeper()
 		E(V(0.95, 0.8, 0.95), V(1.95, 0.8, -1.35), C(188, 132, 62), METAL),
 		D(0.18, 1.2, V(1.95, -0.05, -1.35), gold, METAL),
 	}
-	mark(torso, CF(0, 4.15, -2.3), 1.1)
-	mark(torso, CF(0, -0.55, -1.72), 0.95)
+	crest(torso, CF(0, 4.15, -2.3), 1.15)
+	toll(torso, CF(0, -0.9, -1.72), 1.1, gold, METAL)
 
 	local head = {
 		B(V(2.5, 2.3, 2.4), V(0, 1.35, 0), stone, SLATE),
@@ -166,20 +175,33 @@ function specs.bellkeeper()
 		B(V(0.4, 1.7, 2.5), V(-1.35, 1.2, 0), dark, SLATE),
 		B(V(0.4, 1.7, 2.5), V(1.35, 1.2, 0), dark, SLATE),
 	}
-	for i = -2, 2 do
-		local tall = if i == 0 then 0.75 else (if abs(i) == 2 then 0.62 else 0.45)
-		add(head, B(V(tall, tall, 0.3), CF(i * 0.58, 2.55 + tall * 0.3, -1.25) * DIAMOND, gold, METAL))
+	-- a square crown of gold-capped stone
+	for _, x in { -0.95, 0, 0.95 } do
+		local tall = if x == 0 then 1 else 0.7
+		for _, z in { -0.95, 0.95 } do
+			add(head,
+				B(V(0.62, tall, 0.62), V(x, 3 + tall / 2, z), stone, SLATE),
+				B(V(0.74, 0.2, 0.74), V(x, 3.05 + tall, z), gold, METAL)
+			)
+		end
 	end
 	add(head, E(V(0.4, 0.55, 0.2), V(0, 2.3, -1.4), gem, NEON))
 
 	local cape = {
-		B(V(5.2, 3.6, 0.28), CF(0, -1.7, 0.25) * A(-0.1, 0, 0), red, FABRIC),
-		B(V(5.6, 3.6, 0.28), CF(0, -5, 0.75) * A(-0.2, 0, 0), C(148, 36, 36), FABRIC),
-		B(V(5.6, 0.3, 0.34), CF(0, -6.55, 1.08) * A(-0.2, 0, 0), gold, METAL),
+		B(V(5.4, 3.6, 0.28), CF(0, -1.7, 0.25) * A(-0.1, 0, 0), red, FABRIC),
+		B(V(6, 2.9, 0.28), CF(0, -4.7, 0.7) * A(-0.2, 0, 0), C(138, 28, 44), FABRIC),
 	}
-	for i = -2, 2 do
-		add(cape, B(V(0.8, 0.8, 0.22), CF(i * 1.12, -6.85, 1.15) * DIAMOND, C(148, 36, 36), FABRIC))
+	-- torn into tongues of uneven length
+	for i, long in { 1.9, 0.9, 1.5, 0.7, 2.1, 1.1 } do
+		local x = -2.5 + (i - 1) * 1
+		add(cape,
+			B(V(0.92, long, 0.24), CF(x, -6.05 - long / 2, 0.98 + long * 0.1) * A(-0.2, 0, 0), C(138, 28, 44), FABRIC),
+			B(V(0.5, 0.5, 0.22), CF(x, -6.05 - long, 1 + long * 0.2) * DIAMOND, C(120, 22, 38), FABRIC)
+		)
 	end
+	-- the bell outlined in gold on its back
+	toll(cape, CF(0, -3, 0.66) * A(-0.14, 0, 0) * A(0, math.pi, 0), 2.6, gold, METAL)
+	toll(cape, CF(0, -3, 0.74) * A(-0.14, 0, 0) * A(0, math.pi, 0), 1.9, C(148, 32, 46), FABRIC)
 
 	local rig = {
 		J("hips", nil, V(0, 5, 0), { B(V(3.4, 1.4, 2.5), V(0, -0.1, 0), dark, SLATE), B(V(3.6, 0.3, 2.7), V(0, -0.75, 0), gold, METAL) }),
@@ -230,11 +252,11 @@ function specs.bellkeeper()
 		B(V(3.25, 0.5, 3.15), on(6.4, CF(0, -1.4, 0)), gold, METAL),
 		B(V(0.7, 0.9, 0.9), on(8), gold, METAL),
 	}
+	-- a lit bell set in a gold frame on each face of the head
 	for _, side in { -1, 1 } do
-		add(hammer,
-			B(V(0.2, 1.7, 1.7), on(6.4, CF(side * 1.55, 0, 0) * A(math.pi / 4, 0, 0)), gold, METAL),
-			B(V(0.2, 0.85, 0.85), on(6.4, CF(side * 1.7, 0, 0) * A(math.pi / 4, 0, 0)), gem, NEON)
-		)
+		local face = on(6.4, CF(side * 1.55, 0, 0) * A(0, -side * math.pi / 2, 0))
+		add(hammer, B(V(2.1, 2.1, 0.16), face, gold, METAL), B(V(1.7, 1.7, 0.2), face * CF(0, 0, -0.03), dark, SLATE))
+		toll(hammer, face * CF(0, 0.05, -0.18), 1.15, gem, NEON)
 	end
 	table.insert(rig, J("hammer", "armR", V(0.45, -5.3, -0.3), hammer))
 	return rig

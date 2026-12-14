@@ -27,6 +27,7 @@ local AbilityBar = require(UI.AbilityBar)
 local ForgeUI = require(UI.Forge)
 local Outfits = require(Shared.Config.Outfits)
 local WardrobeUI = require(UI.Wardrobe)
+local Trails = require(Shared.Config.Trails)
 local ActorController = require(script.Parent.ActorController)
 local InputController = require(script.Parent.InputController)
 local EffectsController = require(script.Parent.EffectsController)
@@ -100,6 +101,9 @@ function UIController.refreshScale()
 	end
 end
 
+-- The HUD shrinks to three quarters on a small phone, so its smallest figures start bigger there.
+local SMALL = if UserInputService.TouchEnabled then 15 else 12
+
 local function bar(parent: Instance, position: UDim2, size: UDim2, color: Color3): (Frame, (number) -> ())
 	local back = make("Frame", { Position = position, Size = size, BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, ClipsDescendants = true, Parent = parent }, { Theme.corner(), Theme.stroke(Color3.new(1, 1, 1), 1, 0.85) })
 	-- The pale "ghost" lags behind, so a big hit is easy to read.
@@ -125,6 +129,7 @@ local function bar(parent: Instance, position: UDim2, size: UDim2, color: Color3
 end
 
 ---------------------------------------------------------------- windows
+local trailRow: (Instance, number) -> TextButton
 local modal: GuiObject? = nil
 
 local function close()
@@ -367,6 +372,44 @@ local function openHelp()
 		text({ Text = line[1], Font = Theme.Bold, TextColor3 = Theme.Gold, TextXAlignment = Left, Position = UDim2.fromOffset(38, 0), Size = UDim2.new(0, 100, 1, 0), ZIndex = 13, Parent = r })
 		text({ Text = line[2], TextSize = 14, TextXAlignment = Left, Position = UDim2.fromOffset(136, 0), Size = UDim2.new(1, -144, 1, 0), ZIndex = 13, Parent = r })
 	end
+end
+
+-- The Costume Trail switch: a row used by Settings and by the dress shop.
+function trailRow(list: Instance, order: number): TextButton
+	local r = row(list, 62, order)
+	local worn = Trails.List[profile.outfit or ""]
+	text({ Text = "Costume Trail", Font = Theme.Bold, TextColor3 = Theme.Gold, TextXAlignment = Left, Position = UDim2.fromOffset(14, 9), Size = UDim2.new(1, -150, 0, 20), ZIndex = 13, Parent = r })
+	text({ Text = if worn then `{worn.name}, from the outfit you are wearing. Only a look.` else "Wear an outfit to leave a trail.", TextSize = 13, TextColor3 = Theme.Muted, TextXAlignment = Left, Position = UDim2.fromOffset(14, 32), Size = UDim2.new(1, -150, 0, 20), ZIndex = 13, Parent = r })
+	local toggle: TextButton
+	local function paint(on: boolean)
+		toggle.Text = if on then "ON" else "OFF"
+		toggle.BackgroundColor3 = if on then C(70, 130, 90) else C(100, 56, 68)
+	end
+	local on = profile.trail ~= false
+	local asked = 0
+	toggle = button({ Name = "TrailToggle", Text = "", Size = UDim2.fromOffset(100, 42), Position = UDim2.new(1, -112, 0.5, -21), ZIndex = 13, Parent = r }, function()
+		-- the server takes one change each half second; a faster tap would only mislead
+		if os.clock() - asked < 0.6 then
+			return
+		end
+		asked = os.clock()
+		on = not on
+		paint(on)
+		send("Settings", "trail", on)
+	end)
+	paint(on)
+	hud.trailPaint = function()
+		on = profile.trail ~= false
+		if toggle.Parent then
+			paint(on)
+		end
+	end
+	return toggle
+end
+
+local function openSettings()
+	local list = window("Settings", "Looks and effects. Your choice is remembered.", 200)
+	selectFirst(trailRow(list, 1))
 end
 
 -- Shown once, when you rescue your lost spirit.
@@ -658,6 +701,10 @@ local function openShop(id: string)
 		local before = modal and modal:FindFirstChildWhichIsA("ScrollingFrame", true)
 		local at = if hud.shopOpen == id and before then before.CanvasPosition else Vector2.zero
 		WardrobeUI.open(window, row, profile, selectFirst)
+		local stock = modal and modal:FindFirstChildWhichIsA("ScrollingFrame", true)
+		if stock then
+			trailRow(stock, 0) -- above the outfits
+		end
 		hud.shopOpen = id
 		task.defer(function()
 			local after = modal and modal:FindFirstChildWhichIsA("ScrollingFrame", true)
@@ -733,7 +780,7 @@ local function buildColumn()
 	})
 	scaled(column)
 
-	local menu = make("Frame", { Name = "Menu", Size = UDim2.fromOffset(340, 58), BackgroundTransparency = 1, LayoutOrder = 1, Parent = if phone then hud.top else column }, {
+	local menu = make("Frame", { Name = "Menu", Size = UDim2.fromOffset(420, 58), BackgroundTransparency = 1, LayoutOrder = 1, Parent = if phone then hud.top else column }, {
 		make("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 10), SortOrder = Enum.SortOrder.LayoutOrder, HorizontalAlignment = if phone then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Left }),
 	})
 	if phone then
@@ -748,6 +795,13 @@ local function buildColumn()
 	menuButton(menu, "party", "Party", 1, openParty)
 	menuButton(menu, "travel", "Travel", 2, openTravel)
 	menuButton(menu, "help", "Help", 3, openHelp)
+	menuButton(menu, "gear", "Settings", 6, openSettings)
+	-- on a pad, D-pad down opens Settings and B closes it (Select is Roblox's own)
+	UserInputService.InputBegan:Connect(function(input, processed)
+		if input.KeyCode == Enum.KeyCode.DPadDown and not processed and not modal then
+			openSettings()
+		end
+	end)
 	hud.mapButton = menuButton(menu, "map", "Map", 4, function()
 		local id = quarry()
 		if id then
@@ -763,8 +817,8 @@ local function buildColumn()
 	hud.objective = shade({ Size = UDim2.fromOffset(250, 88), LayoutOrder = 3, Parent = column })
 	make("Frame", { BackgroundColor3 = Theme.Gold, BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(10, 16), Size = UDim2.fromOffset(8, 8), Rotation = 45, Parent = hud.objective })
 	hud.title = text({ Text = "Wickrest", Font = Theme.Title, TextSize = 19, TextColor3 = Theme.Gold, TextStrokeTransparency = 0.5, TextXAlignment = Left, TextTruncate = Enum.TextTruncate.AtEnd, TextWrapped = false, Position = UDim2.fromOffset(22, 5), Size = UDim2.new(1, -28, 0, 22), Parent = hud.objective })
-	hud.goal = text({ Name = "Goal", Text = "Visit the guild board and choose a contract.", TextSize = 14, TextStrokeTransparency = 0.5, TextXAlignment = Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(22, 29), Size = UDim2.new(1, -28, 0, 36), Parent = hud.objective })
-	hud.distance = text({ Text = "", TextSize = 12, Font = Theme.Bold, TextColor3 = Theme.Blue, TextStrokeTransparency = 0.4, TextXAlignment = Left, Position = UDim2.fromOffset(22, 67), Size = UDim2.new(1, -28, 0, 14), Parent = hud.objective })
+	hud.goal = text({ Name = "Goal", Text = "Visit the guild board and choose a contract.", TextSize = math.max(SMALL, 14), TextStrokeTransparency = 0.5, TextXAlignment = Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(22, 29), Size = UDim2.new(1, -28, 0, 36), Parent = hud.objective })
+	hud.distance = text({ Text = "", TextSize = SMALL, Font = Theme.Bold, TextColor3 = Theme.Blue, TextStrokeTransparency = 0.4, TextXAlignment = Left, Position = UDim2.fromOffset(22, 67), Size = UDim2.new(1, -28, 0, 14), Parent = hud.objective })
 	local back, progress = bar(hud.objective, UDim2.new(0, 22, 1, -5), UDim2.new(1, -60, 0, 3), Theme.Blue)
 	back.Visible = false
 	hud.progressBack, hud.progress = back, progress
@@ -840,7 +894,7 @@ local function buildTop()
 
 	hud.boss = shade({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.fromOffset(440, 54), Visible = false, Parent = screen }, true)
 	scaled(hud.boss)
-	hud.bossName = text({ Text = "Warden Orin", Font = Theme.Title, TextSize = 21, TextColor3 = Theme.Gold, TextStrokeTransparency = 0.4, Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 24), Parent = hud.boss })
+	hud.bossName = text({ Text = "", Font = Theme.Title, TextSize = 21, TextColor3 = Theme.Gold, TextStrokeTransparency = 0.4, Position = UDim2.fromOffset(0, 2), Size = UDim2.new(1, 0, 0, 24), Parent = hud.boss })
 	local _, health = bar(hud.boss, UDim2.fromOffset(20, 30), UDim2.new(1, -40, 0, 9), Theme.Red)
 	local _, guard = bar(hud.boss, UDim2.fromOffset(60, 44), UDim2.new(1, -120, 0, 3), Theme.Gold)
 	hud.bossHealth, hud.bossGuard = health, guard
@@ -863,7 +917,7 @@ local function buildBottom()
 	end
 	local back, health = bar(holder, UDim2.fromOffset(0, 18), UDim2.new(1, 0, 0, 12), Theme.Green)
 	hud.health = health
-	hud.healthText = text({ Text = "100", Font = Theme.Bold, TextSize = 12, TextStrokeTransparency = 0.2, TextWrapped = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0, 14), ZIndex = 5, Parent = holder })
+	hud.healthText = text({ Text = "100", Font = Theme.Bold, TextSize = SMALL, TextStrokeTransparency = 0.2, TextWrapped = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(1, 0, 0, 14), ZIndex = 5, Parent = holder })
 	hud.healthText.Position = UDim2.new(0.5, 0, 0, 24)
 	-- your rank sits beside your health, with progress to the next one under the bar
 	local medal = make("Frame", { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(0, -8, 0, 24), Size = UDim2.fromOffset(30, 30), Parent = holder })
@@ -913,10 +967,10 @@ local function buildBottom()
 	InputController.onPress = AbilityBar.press
 
 	-- Talk is words on a soft shadow: a name, a line, and a tap to move on.
-	hud.dialogue = shade({ AnchorPoint = Vector2.new(0.5, if touch then 0 else 1), Position = if touch then UDim2.new(0.5, 0, 0, 2) else UDim2.new(0.5, 0, 1, -70), Size = UDim2.fromOffset(if touch then 480 else 600, 76), Visible = false, ZIndex = 8, Parent = screen }, true)
+	hud.dialogue = shade({ AnchorPoint = Vector2.new(0.5, if touch then 0 else 1), Position = if touch then UDim2.new(0.5, 0, 0, 2) else UDim2.new(0.5, 0, 1, -70), Size = UDim2.fromOffset(if touch then 370 else 600, if touch then 94 else 76), Visible = false, ZIndex = 8, Parent = screen }, true)
 	scaled(hud.dialogue)
 	hud.speaker = text({ Text = "", Font = Theme.Title, TextSize = 19, TextColor3 = Theme.Gold, TextStrokeTransparency = 0.3, Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, 0, 0, 20), ZIndex = 9, Parent = hud.dialogue })
-	hud.line = text({ Text = "", TextSize = 16, TextStrokeTransparency = 0.3, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(30, 26), Size = UDim2.new(1, -60, 0, 44), ZIndex = 9, Parent = hud.dialogue })
+	hud.line = text({ Text = "", TextSize = 16, TextStrokeTransparency = 0.3, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(if touch then 14 else 30, 26), Size = UDim2.new(1, if touch then -28 else -60, 1, -32), ZIndex = 9, Parent = hud.dialogue })
 	make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 1, -4), Size = UDim2.fromOffset(6, 6), Rotation = 45, BackgroundColor3 = Theme.Gold, BorderSizePixel = 0, ZIndex = 9, Parent = hud.dialogue })
 	make("TextButton", { Text = "", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 11, Parent = hud.dialogue }).Activated:Connect(nextLine)
 end
@@ -925,7 +979,7 @@ end
 local function waypoint(symbol: string, color: Color3)
 	local holder = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(90, 48), BackgroundTransparency = 1, Visible = false, ZIndex = 1, Parent = hud.world })
 	text({ Text = symbol, Font = Theme.Heavy, TextSize = 26, TextColor3 = color, TextStrokeTransparency = 0.2, Size = UDim2.new(1, 0, 0, 28), Parent = holder })
-	local distance = text({ Text = "", Font = Theme.Bold, TextSize = 12, TextStrokeTransparency = 0.3, Position = UDim2.fromOffset(0, 28), Size = UDim2.new(1, 0, 0, 16), Parent = holder })
+	local distance = text({ Text = "", Font = Theme.Bold, TextSize = SMALL, TextStrokeTransparency = 0.3, Position = UDim2.fromOffset(0, 28), Size = UDim2.new(1, 0, 0, 16), Parent = holder })
 	return { holder = holder, distance = distance }
 end
 
@@ -1009,7 +1063,7 @@ local function update()
 		local staggered = boss:GetAttribute("State") == "staggered"
 		local name = boss:GetAttribute("DisplayName")
 		local level = boss:GetAttribute("Level")
-		local title = if level then `Lv.{level}  {name}` else name
+		local title = if level then `{name} • Lv. {level}` else name
 		if boss:GetAttribute("Enraged") then
 			title ..= "  •  LAST STAND"
 		end
@@ -1105,6 +1159,9 @@ function UIController.start()
 
 	Remotes.get("Profile").OnClientEvent:Connect(function(data)
 		profile = data
+		if hud.trailPaint then
+			hud.trailPaint()
+		end
 		player:SetAttribute("ProfileReady", true) -- the loading screen waits for this
 		hud.rankBadge.Text = data.rank
 		local done, total, nextRank = rankProgress(data)

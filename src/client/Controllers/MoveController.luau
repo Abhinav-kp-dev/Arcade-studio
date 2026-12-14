@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Remotes = require(Shared.Remotes)
 local Visuals = script.Parent.Parent:WaitForChild("Visuals")
 local Slash = require(Visuals.Slash)
+local Trails = require(script.Parent.Parent.Visuals.Trails)
 local EffectsController = require(script.Parent.EffectsController)
 local InputController = require(script.Parent.InputController)
 
@@ -99,7 +100,7 @@ function MoveController.start()
 			local v = root.AssemblyLinearVelocity
 			speed = Vector3.new(v.X, 0, v.Z).Magnitude
 			falling = math.max(falling, -v.Y)
-			if speed > 21 and humanoid.FloorMaterial ~= Enum.Material.Air and os.clock() - puffed > 0.17 then
+			if speed > 21 and humanoid.FloorMaterial ~= Enum.Material.Air and os.clock() - puffed > 0.17 and not Trails.dusty(root.Parent :: Model) then
 				puffed = os.clock()
 				Slash.dust(root.Position - Vector3.new(0, 2.7, 0) - Vector3.new(v.X, 0, v.Z).Unit, 1.2)
 			end

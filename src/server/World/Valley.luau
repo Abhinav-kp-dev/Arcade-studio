@@ -527,7 +527,7 @@ local function rainwood(root: Instance, rng: Random)
 		Scenery.fence(folder, at(-262, 0.2, z), at(-234, 0.2, z))
 	end
 	for _, x in { -222, -340, -540 } do
-		Scenery.lantern(folder, at(x, 0, 11), true)
+		Scenery.lantern(folder, at(x, 0, 11), true, true)
 		claim(x, 11, 4)
 	end
 	forest(folder, rng, -742, -214, -268, 268, 700, 15.5, 0.75, 1.15)
@@ -550,7 +550,7 @@ local function highlands(root: Instance, rng: Random)
 		claim(v[1], v[2], 6)
 	end
 	for _, z in { -200, -300, -460, -540 } do
-		Scenery.lantern(folder, at(12, heightAt(12, z), z), true)
+		Scenery.lantern(folder, at(12, heightAt(12, z), z), true, true)
 		claim(12, z, 4)
 	end
 	forest(folder, rng, -560, 500, -684, -178, 140, 22, 0.65, 0.95)
@@ -572,7 +572,7 @@ local function gorge(root: Instance, rng: Random)
 		end
 	end
 	for _, x in { 232, 300, 400, 470 } do
-		Scenery.lantern(folder, at(x, 0, 11), true)
+		Scenery.lantern(folder, at(x, 0, 11), true, true)
 		claim(x, 11, 4)
 	end
 	forest(folder, rng, 214, 505, -296, 296, 250, 15.5, 0.75, 1.05)
@@ -615,7 +615,7 @@ local function marsh(root: Instance, rng: Random)
 		claim(-38 + i * 3.6, 330, 6)
 	end
 	for _, z in { 210, 280, 380 } do
-		Scenery.lantern(folder, at(-57, 0, z), true)
+		Scenery.lantern(folder, at(-57, 0, z), true, true)
 		claim(-57, z, 4)
 	end
 	scatter(rng, -440, 440, 190, 660, 55, 12, function(pos)
@@ -639,7 +639,7 @@ end
 -- Bellkeeper's Heights: bare crags, thin woods and old bell posts.
 local function heights(root: Instance, rng: Random)
 	local folder = group(root, "Heights")
-	Scenery.lantern(folder, at(12, heightAt(12, -790), -790), true)
+	Scenery.lantern(folder, at(12, heightAt(12, -790), -790), true, true)
 	claim(12, -790, 4)
 	-- old posts that once carried bells along the road
 	for _, v in { { -70, -826 }, { 76, -876 }, { -120, -940 }, { 130, -960 }, { -60, -720 }, { 64, -690 } } do

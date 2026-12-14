@@ -1,4 +1,6 @@
 -- Low-poly props: trees, rocks, houses, lamps, lanterns, fences.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local Kit = require(script.Parent.Kit)
 local Models = require(script.Parent.Models)
 
@@ -267,19 +269,62 @@ end
 
 -- A street lantern: a slim post whose crook curls over to hold a paper lantern. Returns a
 -- function that lights or dims it.
-function Scenery.lantern(parent, pos: Vector3, lit: boolean): (boolean) -> ()
+-- How much taller the street lantern stands than it first did. On the forest paths it keeps the
+-- first height (`short`), or the oak leaves swallow it.
+local LIFT = 1.6
+
+-- The sculpted street lantern, when its model is in. Its arm reaches the same way, and its paper
+-- hangs where the part-built one does.
+local function sculptedLamp(parent, pos: Vector3, lift: number): BasePart?
+	local kit = ReplicatedStorage:FindFirstChild("ArtKit")
+	local template = kit and kit:FindFirstChild("prop_streetlamp")
+	if not template then
+		return nil
+	end
+	local model = template:Clone() :: Model
+	model.Name = "StreetLamp"
+	local paper: BasePart? = nil
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.CFrame += pos
+			-- only the big pieces are worth a shadow
+			part.CastShadow = part.Name == "stone" or part.Name == "wood" or part.Name == "shade"
+			if part.Name == "shade_glow" then
+				paper = part
+				part.CanQuery = false
+			end
+		end
+	end
+	model.WorldPivot = CFrame.new(pos)
+	if lift < LIFT then
+		model:ScaleTo(0.84) -- the sculpt is the tall one, 9.7 studs against 8.1
+	end
+	model.Parent = parent
+	-- meshes do not collide, so an unseen post and plinth do
+	for _, block in { { Vector3.new(1.55, 0.9, 1.55), 0.45 }, { Vector3.new(0.55, 6.6 + lift, 0.55), 4.1 + lift / 2 } } do
+		Kit.part(parent, { name = "Core", size = block[1], pos = pos + Vector3.new(0, block[2], 0), alpha = 1, collide = true, shadow = false })
+	end
+	return paper
+end
+
+local function partLamp(parent, pos: Vector3, lift: number): BasePart
 	local LACQUER = Color3.fromRGB(58, 40, 44)
 	local function wood(size: Vector3, cf: CFrame, collide: boolean?): Part
 		return Kit.part(parent, { size = size, cf = cf, color = LACQUER, mat = Enum.Material.Wood, collide = collide == true })
 	end
 	Kit.pillar(parent, pos + Vector3.new(0, 0.3, 0), 0.6, 1.2, Color3.fromRGB(120, 116, 130), Enum.Material.Slate)
-	wood(Vector3.new(0.42, 6.4, 0.42), CFrame.new(pos + Vector3.new(0, 3.5, 0)), true)
-	wood(Vector3.new(0.34, 1.2, 0.34), CFrame.new(pos + Vector3.new(0.36, 7.05, 0)) * CFrame.Angles(0, 0, -0.75))
-	wood(Vector3.new(1.3, 0.3, 0.3), CFrame.new(pos + Vector3.new(1.3, 7.45, 0)))
-	wood(Vector3.new(0.3, 0.55, 0.3), CFrame.new(pos + Vector3.new(2.02, 7.2, 0)) * CFrame.Angles(0, 0, 0.35))
-	Kit.part(parent, { size = Vector3.new(0.08, 0.8, 0.08), pos = pos + Vector3.new(1.5, 6.95, 0), color = Color3.fromRGB(196, 150, 80), mat = Enum.Material.Fabric, collide = false, shadow = false })
-	local glass = Scenery.paperLantern(parent, CFrame.new(pos + Vector3.new(1.5, 5.5, 0)), 1)
-	local light = Kit.light(glass, WARM, 18, 0.8)
+	wood(Vector3.new(0.42, 6.4 + lift, 0.42), CFrame.new(pos + Vector3.new(0, 3.5 + lift / 2, 0)), true)
+	wood(Vector3.new(0.34, 1.2, 0.34), CFrame.new(pos + Vector3.new(0.36, 7.05 + lift, 0)) * CFrame.Angles(0, 0, -0.75))
+	wood(Vector3.new(1.3, 0.3, 0.3), CFrame.new(pos + Vector3.new(1.3, 7.45 + lift, 0)))
+	wood(Vector3.new(0.3, 0.55, 0.3), CFrame.new(pos + Vector3.new(2.02, 7.2 + lift, 0)) * CFrame.Angles(0, 0, 0.35))
+	Kit.part(parent, { size = Vector3.new(0.08, 0.8, 0.08), pos = pos + Vector3.new(1.5, 6.95 + lift, 0), color = Color3.fromRGB(196, 150, 80), mat = Enum.Material.Fabric, collide = false, shadow = false })
+	return Scenery.paperLantern(parent, CFrame.new(pos + Vector3.new(1.5, 5.5 + lift, 0)), 1)
+end
+
+function Scenery.lantern(parent, pos: Vector3, lit: boolean, short: boolean?): (boolean) -> ()
+	local lift = if short then 0 else LIFT
+	local glass = sculptedLamp(parent, pos, lift) or partLamp(parent, pos, lift)
+	local light = Kit.light(glass, WARM, 20, 0.8)
 	local function set(on: boolean)
 		glass.Material = if on then Enum.Material.Neon else Enum.Material.Glass
 		glass.Color = if on then Color3.fromRGB(238, 150, 76) else Color3.fromRGB(74, 78, 96)

@@ -10,6 +10,7 @@ local Layout = require(Shared.Layout)
 local Remotes = require(Shared.Remotes)
 
 local WorldFolder = script.Parent.Parent.World
+local Kit = require(WorldFolder.Kit)
 local Town = require(WorldFolder.Town)
 local Arenas = require(WorldFolder.Arenas)
 local Valley = require(WorldFolder.Valley)
@@ -139,6 +140,9 @@ function World.acquireArena(kind: string): any?
 	for slot = 1, Layout.ArenaSlots do
 		if not usedSlots[kind][slot] then
 			usedSlots[kind][slot] = true
+			if kind == "crypt" then
+				Models.awaitCrypt(15)
+			end
 			local ok, arena = pcall(Arenas.create, World.Folder, kind, slot)
 			if not ok then
 				usedSlots[kind][slot] = nil
@@ -196,6 +200,7 @@ function World.preview(): Folder
 	Models.load()
 	Ground.style()
 	buildTown(folder)
+	Kit.lighten(folder)
 	folder.Parent = Workspace
 	return folder
 end
@@ -219,6 +224,7 @@ function World.start()
 	setupLighting()
 	hidePlaceDefaults()
 	spawnPads(folder)
+	Kit.keepLight(folder)
 	folder.Parent = Workspace
 
 	local elapsed = 0

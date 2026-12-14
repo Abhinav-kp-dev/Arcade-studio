@@ -21,17 +21,41 @@ return {
 				ring = { shape = "circle", a = 18, windup = 1.7, recover = 1.9, pose = "ring" },
 			} },
 
-		-- Bellkeeper's Crypt (E)
+		-- Out in Bellkeeper's Heights
 		bellbat = { Name = "Bell Bat", Level = 6, Health = 34, Speed = 12, Aggro = 70, Range = 18, Keep = 9, Damage = 8, StaggerMax = 24, StaggerTime = 1.3,
 			Attacks = { hit = { shape = "circle", at = "target", a = 4, windup = 1.1, recover = 1.8, pose = "cast" } } },
 		stoneling = { Name = "Stoneling", Level = 8, Health = 76, Speed = 7, Aggro = 70, Range = 6, Damage = 11, StaggerMax = 55, StaggerTime = 1.6,
 			Attacks = { hit = { shape = "circle", at = "front", a = 5, windup = 1.1, recover = 1.4, pose = "strike" } } },
+		-- Bellkeeper's Crypt (E). Every number here is for playtesting. Flags, all off elsewhere:
+		-- Leash: only minds players inside its own hall.
+		-- Sight: needs a clear line to strike. Unstick: steps aside when blocked. Area: only one
+		-- area attack is live in a fight at a time.
+		sprite = { Name = "Crystal Sprite", Level = 6, Health = 32, Speed = 10, Aggro = 70, Range = 26, Keep = 13, Damage = 8, StaggerMax = 24, StaggerTime = 1.3,
+			Sight = true, Unstick = true, Leash = true,
+			Attacks = { hit = { shape = "circle", at = "target", a = 4, windup = 1.1, recover = 2.1, pose = "cast", travel = 30 } } },
+		pebble = { Name = "Pebble Golem", Level = 6, Health = 80, Speed = 6, Aggro = 70, Range = 6.5, Damage = 11, StaggerMax = 55, StaggerTime = 1.6,
+			Sight = true, Unstick = true, Leash = true, Size = 2.2,
+			Attacks = { hit = { shape = "circle", at = "front", a = 5.5, windup = 1.2, recover = 1.7, pose = "strike" } } },
+		stalker = { Name = "Stone Stalker", Level = 7, Health = 58, Speed = 10, Aggro = 70, Range = 14, Damage = 10, StaggerMax = 36, StaggerTime = 1.4,
+			Sight = true, Unstick = true, Leash = true, Size = 2.2,
+			Attacks = { hit = { shape = "rect", a = 5, b = 16, windup = 0.95, recover = 2.0, pose = "charge", dash = 13 } } },
+		sentry = { Name = "Runic Sentry", Level = 8, Health = 52, Speed = 4, Aggro = 70, Range = 32, Keep = 12, Damage = 10, StaggerMax = 34, StaggerTime = 1.5,
+			Sight = true, Unstick = true, Leash = true,
+			Attacks = { hit = { shape = "circle", at = "target", a = 4.5, windup = 1.3, recover = 2.4, pose = "cast", travel = 32 } } },
+		warden = { Name = "Mountain Warden", Level = 9, Health = 140, Speed = 6, Aggro = 90, Range = 8.5, Damage = 13, StaggerMax = 80, StaggerTime = 2,
+			Sight = true, Unstick = true, Leash = true, Size = 3,
+			Attacks = { hit = { shape = "arc", a = 9, b = 150, windup = 1.35, recover = 2.0, pose = "sweep" } } },
+		ringer = { Name = "Abyssal Ringer", Level = 9, Health = 85, Speed = 4.5, Aggro = 90, Range = 11, Damage = 9, StaggerMax = 50, StaggerTime = 1.8,
+			Sight = true, Unstick = true, Leash = true, Size = 2.4,
+			Attacks = { hit = { shape = "pulse", a = 15, b = 2.5, speed = 9, windup = 1.4, recover = 3.2, pose = "ring", area = true } } },
 		bellkeeper = { Name = "The Bellkeeper", Level = 10, Health = 800, Speed = 6, Aggro = 120, Range = 16, Damage = 13, StaggerMax = 90, StaggerTime = 4.5,
-			Boss = true, Resets = true, Size = 4,
-			Phases = { { "slam", "toll" }, { "slam", "toll", "toll" } },
+			Boss = true, Resets = true, Sight = true, Unstick = true, Leash = true, Size = 4,
+			Phases = { { "slam", "marks", "slam", "toll", "pulse" }, { "toll", "slam", "pulse", "marks" } },
 			Attacks = {
-				slam = { shape = "circle", a = 14, windup = 1.5, recover = 2.4, pose = "overhead" },
-				toll = { shape = "spots", a = 6, count = 3, windup = 1.4, recover = 1.8, pose = "cast" },
+				slam = { shape = "circle", a = 13, windup = 1.6, recover = 2.4, pose = "overhead", area = true }, -- Bell Slam
+				pulse = { shape = "pulse", a = 34, b = 4, speed = 13, windup = 1.5, recover = 3.2, pose = "ring", area = true }, -- Ringing Pulse
+				marks = { shape = "spots", a = 6, count = 3, windup = 1.8, recover = 2.0, pose = "cast", area = true }, -- Mark of the Bell
+				toll = { shape = "summon", a = 0, windup = 2.0, recover = 2.2, pose = "toll" }, -- Keeper's Toll
 			} },
 
 		-- Drowned Lantern Archive (D)
