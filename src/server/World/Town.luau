@@ -3,6 +3,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Layout = require(ReplicatedStorage:WaitForChild("Shared").Layout)
+local Contracts = require(ReplicatedStorage.Shared.Config.Contracts)
 local Kit = require(script.Parent.Kit)
 local Scenery = require(script.Parent.Scenery)
 local Ground = require(script.Parent.Ground)
@@ -12,6 +13,7 @@ local Guild = require(script.Parent.Guild)
 local Boutique = require(script.Parent.Boutique)
 local Market = require(script.Parent.Market)
 local Gardens = require(script.Parent.Gardens)
+local FarGate = require(script.Parent.FarGate)
 
 local at, H = Layout.at, Layout.H
 local C = Color3.fromRGB
@@ -88,11 +90,14 @@ local function buildPlaza(root: Instance, _rng: Random, out)
 	local town = group(root, "Plaza")
 
 	-- Fountain at the centre
-	if not Scenery.prop(town, "fountain", CFrame.new(at(0, 0, -4))) then
-		Kit.pillar(town, at(0, 1, -4), 2, 14, STONE, Enum.Material.Cobblestone)
-		Kit.pillar(town, at(0, 4, -4), 6, 2, STONE, Enum.Material.Cobblestone)
+	-- the sculpted lotus fountain, with water that moves; or the older one
+	if not Scenery.fountain(town, CFrame.new(at(0, 0, -4))) then
+		if not Scenery.prop(town, "fountain", CFrame.new(at(0, 0, -4))) then
+			Kit.pillar(town, at(0, 1, -4), 2, 14, STONE, Enum.Material.Cobblestone)
+			Kit.pillar(town, at(0, 4, -4), 6, 2, STONE, Enum.Material.Cobblestone)
+		end
+		Scenery.solid(town, CFrame.new(at(0, 1.2, -4)), Vector3.new(11, 2.4, 11))
 	end
-	Scenery.solid(town, CFrame.new(at(0, 1.2, -4)), Vector3.new(11, 2.4, 11))
 
 	Guild.build(town, out)
 
@@ -241,7 +246,7 @@ end
 local function buildGates(root: Instance, out)
 	local gates = group(root, "Gates")
 	-- Contract gates only; dungeon doors are built out in their lands (see Landmarks).
-	for _, kind in { "rain", "marker", "warden" } do
+	for _, kind in Contracts.Order do
 		local gate = Layout.Gates[kind]
 		local cf = CFrame.lookAt(gate.position, gate.position + gate.facing)
 		for _, x in { -9, 9 } do
@@ -297,6 +302,7 @@ local function buildFarShore(root: Instance, rng: Random)
 	end
 	Scenery.lantern(shore, at(592, 0, -54), true)
 	Scenery.lantern(shore, at(618, 0, -74), true)
+	FarGate.build(shore)
 end
 
 -- Returns the prompts, dummy positions and gate folder the services need.

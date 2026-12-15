@@ -71,11 +71,18 @@ local function round(f: Instance, size: Vector3, position: Vector3, color: Color
 	return p
 end
 
-local function door(f: Instance, position: Vector3, label: string): ProximityPrompt
+-- `f` is the dungeon's whole entrance group and `id` its contract id. Both the group and the prompt's
+-- mark are tagged "DungeonDoor" with a "Dungeon" attribute, so client/Visuals/HiddenEntrances can
+-- keep the entrance out of sight until that player holds the dungeon's map. Nothing is hidden here.
+local function door(f: Instance, position: Vector3, label: string, id: string): ProximityPrompt
 	local mark = part(f, V(2, 2, 2), CFrame.new(position + V(0, 3, 0)), C(0, 0, 0), nil, false)
 	mark.Transparency = 1
 	mark.CanQuery = false
 	mark.Name = "DungeonDoor"
+	for _, tagged in { f, mark } do
+		tagged:AddTag("DungeonDoor")
+		tagged:SetAttribute("Dungeon", id)
+	end
 	local prompt = Kit.prompt(mark, "Enter", label, 0.6)
 	prompt.MaxActivationDistance = 14
 	return prompt
@@ -192,7 +199,7 @@ local function crypt(root: Instance, rng: Random): ProximityPrompt
 	s.flowers(at(22, base, -922), 3, 14)
 	s.crystals(on(27, base, -950), 1.2, true)
 	s.signpost(on(-19, top, -958, SOUTH), "BELLKEEPER'S CRYPT", "Rank E")
-	return door(f, Layout.Gates.crypt.position, "Bellkeeper's Crypt  (rank E)")
+	return door(f, Layout.Gates.crypt.position, "Bellkeeper's Crypt  (rank E)", "crypt")
 end
 
 ---------------------------------------------------------------- Drowned Lantern Archive
@@ -296,7 +303,7 @@ local function archive(root: Instance, rng: Random): ProximityPrompt
 		s.crystals(on(side * 22, 1.2, 938), 1, true)
 	end
 	s.signpost(on(21, 1.2, 934, NORTH * A(0, -0.35, 0)), "DROWNED LANTERN ARCHIVE", "Rank D")
-	return door(f, Layout.Gates.archive.position, "Drowned Lantern Archive  (rank D)")
+	return door(f, Layout.Gates.archive.position, "Drowned Lantern Archive  (rank D)", "archive")
 end
 
 ---------------------------------------------------------------- Rainwood Rootvault
@@ -423,7 +430,7 @@ local function rootvault(root: Instance, rng: Random): ProximityPrompt
 			Scenery.fern(f, at(x, 0, z), rng:NextNumber(1, 1.8), rng)
 		end
 	end
-	return door(f, Layout.Gates.rootvault.position, "Rainwood Rootvault  (rank C)")
+	return door(f, Layout.Gates.rootvault.position, "Rainwood Rootvault  (rank C)", "rootvault")
 end
 
 -- Returns each dungeon's Enter prompt, by contract id.

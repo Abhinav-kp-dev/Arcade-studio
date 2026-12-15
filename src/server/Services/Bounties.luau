@@ -21,6 +21,12 @@ local function state(data: any): any
 	data.bounties = data.bounties or {}
 	data.bounties.active = data.bounties.active or {}
 	data.bounties.ready = data.bounties.ready or {}
+	-- a bounty that has been renamed or removed since it was taken must not hold a slot for ever
+	for id in data.bounties.active do
+		if not Config.List[id] then
+			data.bounties.active[id] = nil
+		end
+	end
 	return data.bounties
 end
 

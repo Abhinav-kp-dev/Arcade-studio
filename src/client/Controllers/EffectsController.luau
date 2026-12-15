@@ -634,11 +634,28 @@ local function startAmbience()
 	local moods = {
 		marker = Color3.fromRGB(222, 236, 255),
 		warden = Color3.fromRGB(255, 218, 202),
+		-- World 1, stage 1: the northern road and its bell tower
+		signs = Color3.fromRGB(226, 238, 255),
+		watch = Color3.fromRGB(255, 226, 196),
+		belfry = Color3.fromRGB(214, 226, 255),
+		-- stage 2: the marsh and the drowned archive
+		ferry = Color3.fromRGB(214, 240, 228),
+		floodgates = Color3.fromRGB(206, 232, 236),
+		decoy = Color3.fromRGB(234, 228, 214),
+		vault = Color3.fromRGB(212, 224, 238),
+		-- stage 3: deep Rainwood
+		grove = Color3.fromRGB(236, 248, 214),
+		wards = Color3.fromRGB(226, 240, 222),
+		stag = Color3.fromRGB(255, 232, 200),
+		rootmap = Color3.fromRGB(240, 236, 210),
 		["Marker Highlands"] = Color3.fromRGB(226, 238, 255),
 		["Old Bridge Gorge"] = Color3.fromRGB(255, 226, 208),
 		["Lantern Marsh"] = Color3.fromRGB(214, 240, 220),
 		Rainwood = Color3.fromRGB(255, 236, 204),
 	}
+	-- The set pieces that are fought in the rain, and those under the heavy trees.
+	local WET = { rain = true, ford = true }
+	local HEAVY = { Rainwood = true, ["Old Bridge Gorge"] = true, rain = true, ford = true, grove = true, wards = true, stag = true, rootmap = true }
 	-- Lantern Night darkens the sky, for those out in the valley.
 	local DAY, NIGHT = 16.2, 19.4
 	local dusk = 0
@@ -649,13 +666,13 @@ local function startAmbience()
 		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local area = player:GetAttribute("Area")
 		local place = if area == "town" and hrp then Layout.regionAt((hrp :: BasePart).Position) else area
-		-- Rain belongs to the Rain Trail set piece; out in Rainwood it is warm and clear.
-		local goal = if hrp and place == "rain" then 1 else 0
+		-- Rain belongs to its set pieces (the Ford); out in Rainwood it is warm and clear.
+		local goal = if hrp and place and WET[place] then 1 else 0
 		tint = tint:Lerp(moods[place] or Color3.new(1, 1, 1), math.min(1, dt * 1.5))
 		-- The air thickens under the trees.
 		local air = Lighting:FindFirstChildOfClass("Atmosphere")
 		if air then
-			local haze = if place == "Rainwood" or place == "Old Bridge Gorge" or place == "rain" then 0.42 else 0.3
+			local haze = if place and HEAVY[place] then 0.42 else 0.3
 			haze = Lighting:GetAttribute("DungeonHaze") or haze
 			air.Density += (haze - air.Density) * math.min(1, dt * 0.8)
 		end

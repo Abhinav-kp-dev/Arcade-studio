@@ -17,3 +17,5 @@ tools/props/
 # Generated outfit models and trail images (rebuild with tools/make_outfits.py, tools/make_trail_textures.py)
 tools/outfits/*.glb
 tools/trails/
+# Generated fountain model (rebuild with tools/make_fountain.py)
+tools/fountain/

@@ -13,6 +13,7 @@ local Bounties = require(Shared.Config.Bounties)
 local Contracts = require(Shared.Config.Contracts)
 local DenConfig = require(Shared.Config.Den)
 local Maps = require(Shared.Config.Maps)
+local MapRoutes = require(Shared.Config.MapRoutes)
 local Ranks = require(Shared.Config.Ranks)
 local ShopConfig = require(Shared.Config.Shop)
 local Swords = require(Shared.Config.Swords)
@@ -25,6 +26,7 @@ local Theme = require(UI.Theme)
 local Icons = require(UI.Icons)
 local AbilityBar = require(UI.AbilityBar)
 local ForgeUI = require(UI.Forge)
+local MapView = require(UI.MapView)
 local Outfits = require(Shared.Config.Outfits)
 local WardrobeUI = require(UI.Wardrobe)
 local Trails = require(Shared.Config.Trails)
@@ -181,7 +183,7 @@ local function selectFirst(object: GuiObject)
 end
 
 local RANK_COLOR = { E = C(168, 162, 150), D = C(120, 200, 120), C = C(100, 190, 240), B = C(236, 110, 100) }
-local KIND_COLOR = { rain = C(70, 130, 190), marker = C(80, 150, 100), warden = C(180, 70, 70) }
+local STAGE_COLOR = { C(176, 132, 60), C(60, 140, 160), C(84, 140, 92) }
 
 -- The repeatable jobs for your rank, under the contracts.
 local function bountyRows(list: Instance, bounties: { any }, order: number)
@@ -228,30 +230,48 @@ local function openBoard(contracts, bounties)
 	local rank = profile and profile.rank or "E"
 	local power = if profile then Outfits.power(profile, Swords.get(profile.sword).damage) else 200
 	local list = window("Guild contracts", `Your rank: {rank}  •  your power: {power}. Each squad gets its own path.`, 500)
-	-- What stands between you and the next rank.
+	-- What stands between you and the next rank. The last rank of World 1 has no next step: it
+	-- shows what is left of the world instead.
 	local step = Ranks.Ladder[rank]
+	local routes = if profile then profile.routes else nil
 	if step then
 		local path = row(list, 34 + #step.needs * 20, 0)
 		text({ Text = `Your path to rank {step.next}`, Font = Theme.Bold, TextSize = 15, TextColor3 = Theme.Gold, TextXAlignment = Left, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -20, 0, 20), ZIndex = 13, Parent = path })
 		for i, id in step.needs do
 			local info = (Contracts :: any)[id]
 			local done = profile ~= nil and profile.completed[id] ~= nil
-			local note = if not info.Dungeon then "guild contract" elseif profile and Maps.owned(id, profile) then "dungeon, map in hand" else "dungeon, Wickrest Goods has the map"
+			local note = if not info.Dungeon then "guild contract" elseif profile and Maps.owned(id, profile) then "dungeon, map in hand" else "dungeon, its map comes from the stage's map contract"
 			if info.Power then
 				note ..= `, power {info.Power}`
 			end
 			text({ Text = `{if done then "✓" else "○"}  {info.Title}   ({note})`, TextSize = 13, TextColor3 = if done then C(150, 220, 140) else Theme.Cream, TextXAlignment = Left, Position = UDim2.fromOffset(18, 8 + i * 20), Size = UDim2.new(1, -24, 0, 18), ZIndex = 13, Parent = path })
 		end
+	elseif routes and routes.keystone then
+		local done = row(list, 58, 0)
+		text({ Text = "✓  World 1 complete: Portal Keystone", Font = Theme.Bold, TextSize = 16, TextColor3 = C(150, 220, 140), TextXAlignment = Left, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -20, 0, 20), ZIndex = 13, Parent = done })
+		text({ Text = "Take it to the ruined gate on the Far Shore. World 2 is coming.", TextSize = 13, TextColor3 = Theme.Cream, TextXAlignment = Left, Position = UDim2.fromOffset(14, 30), Size = UDim2.new(1, -20, 0, 20), ZIndex = 13, Parent = done })
+	elseif rank == "C" then
+		local last = row(list, 58, 0)
+		text({ Text = "Rank C: the last of World 1", Font = Theme.Bold, TextSize = 15, TextColor3 = Theme.Gold, TextXAlignment = Left, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -20, 0, 20), ZIndex = 13, Parent = last })
+		text({ Text = "Clear the Rainwood Rootvault to claim the Portal Keystone.", TextSize = 13, TextColor3 = Theme.Cream, TextXAlignment = Left, Position = UDim2.fromOffset(14, 30), Size = UDim2.new(1, -20, 0, 20), ZIndex = 13, Parent = last })
 	end
+	local selected = false
 	for i, info in contracts do
-		local r = row(list, 116, i)
-		make("Frame", { BackgroundColor3 = KIND_COLOR[info.id] or Theme.Raised, BorderSizePixel = 0, Position = UDim2.fromOffset(8, 10), Size = UDim2.new(0, 6, 1, -20), ZIndex = 13, Parent = r }, { Theme.corner() })
-		text({ Text = info.title, Font = Theme.Bold, TextSize = 19, TextColor3 = Theme.Gold, TextXAlignment = Left, Position = UDim2.fromOffset(24, 8), Size = UDim2.new(1, -160, 0, 22), ZIndex = 13, Parent = r })
+		if info.header then
+			-- a stage heading, with its boss under it
+			local head = row(list, 54, i)
+			text({ Text = info.title, Font = Theme.Title, TextSize = 20, TextColor3 = Theme.Gold, TextXAlignment = Left, Position = UDim2.fromOffset(14, 5), Size = UDim2.new(1, -20, 0, 24), ZIndex = 13, Parent = head })
+			text({ Text = info.note or "", TextSize = 13, TextColor3 = Theme.Muted, TextXAlignment = Left, Position = UDim2.fromOffset(14, 30), Size = UDim2.new(1, -20, 0, 18), ZIndex = 13, Parent = head })
+			continue
+		end
+		local r = row(list, 130, i)
+		make("Frame", { BackgroundColor3 = STAGE_COLOR[info.stage] or Theme.Raised, BorderSizePixel = 0, Position = UDim2.fromOffset(8, 10), Size = UDim2.new(0, 6, 1, -20), ZIndex = 13, Parent = r }, { Theme.corner() })
+		text({ Text = `{if info.done then "✓  " else ""}{info.title}`, Font = Theme.Bold, TextSize = 19, TextColor3 = if info.locked then Theme.Muted else Theme.Gold, TextXAlignment = Left, Position = UDim2.fromOffset(24, 8), Size = UDim2.new(1, -160, 0, 22), ZIndex = 13, Parent = r })
 		text({ Text = `{info.kind}{if info.done then "  •  completed" else ""}`, TextSize = 12, TextColor3 = Theme.Muted, TextXAlignment = Left, Position = UDim2.fromOffset(24, 32), Size = UDim2.new(1, -160, 0, 16), ZIndex = 13, Parent = r })
-		text({ Text = if info.locked then info.why else info.summary, TextSize = 14, TextXAlignment = Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(24, 52), Size = UDim2.new(1, -170, 0, 36), ZIndex = 13, Parent = r })
-		local coin = make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 90), Size = UDim2.fromOffset(16, 16), ZIndex = 13, Parent = r })
+		text({ Text = if info.locked then (info.why or "Not yet.") else info.summary, TextSize = 13, TextColor3 = if info.locked then C(236, 150, 120) else Theme.Cream, TextXAlignment = Left, TextYAlignment = Enum.TextYAlignment.Top, Position = UDim2.fromOffset(24, 52), Size = UDim2.new(1, -170, 0, 50), ZIndex = 13, Parent = r })
+		local coin = make("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(24, 106), Size = UDim2.fromOffset(16, 16), ZIndex = 13, Parent = r })
 		Icons.draw("coin", coin, UDim2.fromScale(1, 1), UDim2.fromScale(0.5, 0.5))
-		text({ Text = `{info.coin} coin    ★ {info.reputation} reputation`, TextSize = 13, TextXAlignment = Left, Position = UDim2.fromOffset(46, 89), Size = UDim2.new(1, -180, 0, 18), ZIndex = 13, Parent = r })
+		text({ Text = `{info.coin} coin    ★ {info.reputation} reputation`, TextSize = 13, TextXAlignment = Left, Position = UDim2.fromOffset(46, 105), Size = UDim2.new(1, -180, 0, 18), ZIndex = 13, Parent = r })
 		local available = not info.locked
 		local b = button({ Text = if info.locked then "Locked" elseif info.done then "Replay" else "Accept", BackgroundColor3 = if available then C(176, 118, 52) else C(66, 62, 82), Size = UDim2.fromOffset(120, 46), Position = UDim2.new(1, -134, 0.5, -23), ZIndex = 13, Parent = r }, function()
 			if available then
@@ -259,7 +279,8 @@ local function openBoard(contracts, bounties)
 				close()
 			end
 		end)
-		if i == 1 then
+		if not selected and available then
+			selected = true
 			selectFirst(b)
 		end
 	end
@@ -349,7 +370,7 @@ local function openHelp()
 		{ "Interact", if touch then "Tap the prompt at boards, lanterns and people" else "Hold E at boards, lanterns and people" },
 		{ "Sprint", if touch then "Run; the valley is big" else "V  •  run; the valley is big", "sprint" },
 		{ "Contracts", "Take one at the board, then walk to its gate out in the region" },
-		{ "Ranks", "Finish your guild work, buy your dungeon's map, then search for its door" },
+		{ "Ranks", "Finish a stage's three missions, win its map, then search for the boss's door" },
 		{ "Wards", "Blue walls open as you progress. Each says what it needs" },
 		{ "Travel", "Relight great lanterns, then travel from the house button", "travel" },
 		{ "Shops", "The smithy forges swords; Wickrest Goods sells tonics and treats" },
@@ -562,8 +583,10 @@ end
 
 local function reward(data)
 	EffectsController.sound("Chime", 0.8)
-	local frame = popup(UDim2.fromScale(0.5, 0.4), Vector2.new(0.5, 0.5), UDim2.fromOffset(440, 230), 9)
-	text({ Text = if data.promoted then `PROMOTED TO RANK {data.promoted}` elseif data.dungeon then "DUNGEON CLEARED" else "CONTRACT COMPLETE", Font = Theme.Title, TextSize = 32, TextColor3 = Theme.Gold, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 46), ZIndex = 26, Parent = frame })
+	-- a map or the Portal Keystone gets a line of its own under the loot, so the panel is taller
+	local extra = if data.keystone then 44 elseif data.map then 24 else 0
+	local frame = popup(UDim2.fromScale(0.5, 0.4), Vector2.new(0.5, 0.5), UDim2.fromOffset(440, 230 + extra), 9)
+	text({ Text = if data.keystone then "WORLD 1 COMPLETE" elseif data.promoted then `PROMOTED TO RANK {data.promoted}` elseif data.dungeon then "DUNGEON CLEARED" else "CONTRACT COMPLETE", Font = Theme.Title, TextSize = 32, TextColor3 = Theme.Gold, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 46), ZIndex = 26, Parent = frame })
 	text({ Text = data.title, TextSize = 15, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 20), ZIndex = 26, Parent = frame })
 	local amounts = text({ Text = "", Font = Theme.Heavy, TextSize = 24, Position = UDim2.fromOffset(0, 86), Size = UDim2.new(1, 0, 0, 34), ZIndex = 26, Parent = frame })
 	task.spawn(function()
@@ -583,6 +606,13 @@ local function reward(data)
 	end
 	if data.trophy then
 		text({ Text = "New trophy: " .. DenConfig.Trophies[data.trophy].Name, TextSize = 15, Position = UDim2.fromOffset(0, 130), Size = UDim2.new(1, 0, 0, 20), ZIndex = 26, Parent = frame })
+	end
+	if data.map then
+		local dungeon = (Contracts :: any)[data.map]
+		text({ Text = `Map to {if dungeon then dungeon.Title else data.map} found`, Font = Theme.Bold, TextSize = 15, TextColor3 = C(236, 200, 120), Position = UDim2.fromOffset(0, 172), Size = UDim2.new(1, 0, 0, 20), ZIndex = 26, Parent = frame })
+	end
+	if data.keystone then
+		text({ Text = "Portal Keystone claimed. Use it at the ruined Far Shore gate (World 2 is coming).", Font = Theme.Bold, TextSize = 14, TextColor3 = C(150, 220, 255), Position = UDim2.fromOffset(20, 172), Size = UDim2.new(1, -40, 0, 38), ZIndex = 26, Parent = frame })
 	end
 	selectFirst(button({ Text = "Continue", BackgroundColor3 = C(176, 118, 52), Size = UDim2.fromOffset(170, 40), Position = UDim2.new(0.5, -85, 1, -54), ZIndex = 26, Parent = frame }, function()
 		GuiService.SelectedObject = nil
@@ -642,53 +672,58 @@ local function fade(place: string?)
 end
 
 ---------------------------------------------------------------- persistent HUD
--- A surveyor's chart, drawn with plain frames: north is up, and the red circle is where to search.
+-- The chapter maps: the real map screen lives in UI/MapView (zoom, pan, route, live arrow).
 local function openMap(id: string)
-	local info = Maps.Info[id]
-	local wanted = (Contracts :: any)[id].Power
-	local mine = if profile then Outfits.power(profile, Swords.get(profile.sword).damage) else 200
-	local list = window((Contracts :: any)[id].Title, `The door lies inside the red circle.  Power wanted: {wanted or "any"}  (yours {mine})`, 560)
-	-- the chart shrinks with the window, so it and the clue are both in view on a phone
-	local H = math.clamp((list.Parent :: GuiObject).Size.Y.Offset - 90 - 86, 190, 374)
-	local W = math.floor(H * 0.8)
-	local holder = row(list, H + 10, 1)
-	local lo, hi = Layout.ValleyMin, Layout.ValleyMax
-	local chart = make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(W, H), BackgroundColor3 = C(222, 200, 154), BorderSizePixel = 0, ClipsDescendants = true, ZIndex = 13, Parent = holder }, { Theme.corner(8), Theme.stroke(C(110, 84, 52), 3, 0) })
-	local function spot(x: number, z: number): UDim2
-		return UDim2.fromOffset((x - lo.X) / (hi.X - lo.X) * W, (z - lo.Z) / (hi.Z - lo.Z) * H)
+	if profile and MapRoutes[id] then
+		close()
+		MapView.open(id, profile)
 	end
-	local function patch(x0: number, x1: number, z0: number, z1: number, color: Color3, layer: number?)
-		local a, b = spot(x0, z0), spot(x1, z1)
-		make("Frame", { Position = a, Size = UDim2.fromOffset(math.max(2, b.X.Offset - a.X.Offset), math.max(2, b.Y.Offset - a.Y.Offset)), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = layer or 14, Parent = chart }, { Theme.corner(5) })
+end
+
+-- The next checkpoint on a map's main route, or nil once the entrance is reached.
+local function nextCheckpoint(id: string): any
+	local info = MapRoutes[id]
+	if not info or not profile then
+		return nil
 	end
-	local function name(label: string, x: number, z: number)
-		text({ Text = label, Font = Theme.Title, TextSize = 13, TextColor3 = C(72, 50, 32), TextWrapped = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = spot(x, z), Size = UDim2.fromOffset(100, 14), ZIndex = 18, Parent = chart })
+	return info.route.checkpoints[MapRoutes.progress(id, info.route, profile) + 1]
+end
+
+-- Every map the profile holds, in chapter order.
+local function ownedMaps(): { string }
+	local list = {}
+	if profile then
+		for _, id in MapRoutes.Order do
+			if MapRoutes.owned(id, profile) then
+				table.insert(list, id)
+			end
+		end
 	end
-	patch(-860, -214, -268, 268, C(150, 166, 108))
-	patch(214, 505, -296, 296, C(172, 172, 118))
-	patch(-860, 860, 300, 720, C(178, 180, 132))
-	patch(-860, 860, 720, 1090, C(150, 184, 186))
-	patch(-220, 220, -1090, -820, C(190, 172, 140))
-	patch(Layout.Ravine[1], Layout.Ravine[2], -1100, 1100, C(112, 148, 170), 15)
-	patch(Layout.TownMin.X, Layout.TownMax.X, Layout.TownMin.Z, Layout.TownMax.Z, C(188, 148, 104), 15)
-	local road = C(126, 96, 62)
-	patch(-636, 516, -6, 6, road, 16)
-	patch(-6, 6, -836, 0, road, 16)
-	patch(-50, -38, 0, 420, road, 16)
-	name("Wickrest", 0, -40)
-	name("Rainwood", -520, 60)
-	name("Highlands", -250, -520)
-	name("The Heights", -130, -1040)
-	name("Gorge", 370, 90)
-	name("Lantern Marsh", 0, 520)
-	name("Drowned Reach", 0, 1040)
-	for _, lantern in Layout.Lanterns do
-		make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = spot(lantern.position.X, lantern.position.Z), Size = UDim2.fromOffset(6, 6), BackgroundColor3 = C(236, 150, 56), BorderSizePixel = 0, ZIndex = 17, Parent = chart }, { Theme.corner(3) })
+	return list
+end
+
+-- The map button: one map opens at once, several ask which.
+local function openMaps()
+	local owned = ownedMaps()
+	if #owned == 1 then
+		openMap(owned[1])
+	elseif #owned > 1 then
+		local list = window("Your maps", "Earned from the fourth contract of each chapter. Each one is yours to reopen.", 330)
+		for i, id in owned do
+			local info = MapRoutes[id]
+			local r = row(list, 84, i)
+			local done = if (Contracts :: any)[id] and profile.completed[id] then "  •  cleared" else ""
+			text({ Text = info.title, Font = Theme.Bold, TextSize = 19, TextColor3 = Theme.Gold, TextXAlignment = Left, Position = UDim2.fromOffset(16, 10), Size = UDim2.new(1, -170, 0, 24), ZIndex = 13, Parent = r })
+			local nextStop = nextCheckpoint(id)
+			text({ Text = (if nextStop then `Next: {nextStop.label}` else "You have reached the entrance") .. done, TextSize = 13, TextColor3 = Theme.Muted, TextXAlignment = Left, Position = UDim2.fromOffset(16, 40), Size = UDim2.new(1, -170, 0, 20), ZIndex = 13, Parent = r })
+			local b = button({ Text = "Open", BackgroundColor3 = C(176, 118, 52), Size = UDim2.fromOffset(110, 42), Position = UDim2.new(1, -124, 0.5, -21), ZIndex = 13, Parent = r }, function()
+				openMap(id)
+			end)
+			if i == 1 then
+				selectFirst(b)
+			end
+		end
 	end
-	local across = info.Radius * 2 / (hi.X - lo.X) * W
-	make("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = spot(info.Area.X, info.Area.Y), Size = UDim2.fromOffset(across, across), BackgroundColor3 = C(190, 50, 44), BackgroundTransparency = 0.78, BorderSizePixel = 0, ZIndex = 19, Parent = chart }, { make("UICorner", { CornerRadius = UDim.new(0.5, 0) }), Theme.stroke(C(168, 36, 34), 2, 0) })
-	local clue = row(list, 68, 2)
-	text({ Text = info.Clue, TextSize = 14, TextXAlignment = Left, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -24, 1, -12), ZIndex = 13, Parent = clue })
 end
 
 local function openShop(id: string)
@@ -802,12 +837,7 @@ local function buildColumn()
 			openSettings()
 		end
 	end)
-	hud.mapButton = menuButton(menu, "map", "Map", 4, function()
-		local id = quarry()
-		if id then
-			openMap(id)
-		end
-	end)
+	hud.mapButton = menuButton(menu, "map", "Map", 4, openMaps)
 	hud.mapButton.Visible = false
 	hud.abandon = menuButton(menu, "flag", "Abandon", 5, function()
 		send("Board", "abandon")
@@ -877,19 +907,11 @@ local function buildTop()
 	table.insert(hud.compass, { label = mark("◆", Theme.Gold, 20), target = function()
 		return if mission.active then mission.marker else player:GetAttribute("LostSpirit")
 	end })
-	-- A map only points at the marked land; inside it you are on your own.
+	-- A map points at the next checkpoint on its route (the server saves each one as you reach it).
 	table.insert(hud.compass, { label = mark("?", C(236, 110, 96), 20), target = function()
 		local id = if mission.active then nil else quarry()
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
-		if not id or not root then
-			return nil
-		end
-		local info = Maps.Info[id]
-		local offset = Vector2.new(root.Position.X, root.Position.Z) - info.Area
-		if offset.Magnitude < info.Radius then
-			return nil
-		end
-		return Vector3.new(info.Area.X, root.Position.Y, info.Area.Y)
+		local stop = if id then nextCheckpoint(id) else nil
+		return if stop then stop.position else nil
 	end })
 
 	hud.boss = shade({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.fromOffset(440, 54), Visible = false, Parent = screen }, true)
@@ -1101,15 +1123,18 @@ local function update()
 	if not mission.active then
 		hud.title.Text = if lost then "Your lost spirit" else "Wickrest"
 		hud.goal.Text = if lost then "Something is calling to you from Rainwood, west of town. Follow it." else "Visit the guild board and choose a contract."
+		if not lost and profile and profile.routes and profile.routes.keystone then
+			hud.title.Text = "World 1 complete"
+			hud.goal.Text = "The Portal Keystone is yours. Carry it to the ruined gate on the Far Shore."
+		end
 		local id = quarry()
 		if id and not lost and root then
-			local info = Maps.Info[id]
-			local near = (Vector2.new(root.Position.X, root.Position.Z) - info.Area).Magnitude < info.Radius
-			hud.title.Text = "Follow your map"
-			hud.goal.Text = if near then "You are in the marked land. Search for the door." else "Head for the red circle. Your map button has the clue."
+			local stop = nextCheckpoint(id)
+			hud.title.Text = (MapRoutes :: any)[id].title
+			hud.goal.Text = if stop then `Next: {stop.label}. {stop.hint or ""}` else "You have reached the entrance. The door is yours."
 		end
 	end
-	hud.mapButton.Visible = not mission.active and quarry() ~= nil
+	hud.mapButton.Visible = #ownedMaps() > 0
 	local night = Workspace:GetAttribute("LanternNight")
 	if night and not mission.active and player:GetAttribute("Area") == "town" then
 		hud.title.Text = "Lantern Night"
@@ -1159,6 +1184,7 @@ function UIController.start()
 
 	Remotes.get("Profile").OnClientEvent:Connect(function(data)
 		profile = data
+		MapView.update(data)
 		if hud.trailPaint then
 			hud.trailPaint()
 		end

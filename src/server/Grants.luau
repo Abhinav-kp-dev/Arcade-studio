@@ -4,7 +4,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Contracts = require(Shared.Config.Contracts)
-local Maps = require(Shared.Config.Maps)
 local Ranks = require(Shared.Config.Ranks)
 local Swords = require(Shared.Config.Swords)
 local Layout = require(Shared.Layout)
@@ -13,10 +12,13 @@ local Grants = {}
 
 Grants.List = {
 	[7119495437] = { -- LUCIFER_DEVIL699
-		id = "rank-c-2", -- change this to give it all again
+		id = "world1-stage3", -- change this to give it all again
 		rank = "C",
-		-- everything up to the Rootvault, which is rank C's own trial
-		completed = { "rain", "marker", "crypt", "warden", "archive" },
+		-- stages 1 and 2 of World 1 and both of their bosses, so stage 3 is what is left on the board
+		completed = {
+			"ford", "signs", "watch", "belfry", "crypt",
+			"ferry", "floodgates", "decoy", "vault", "archive",
+		},
 		coin = 20000,
 		reputation = 1000,
 		materials = 999, -- of every kind
@@ -35,8 +37,15 @@ function Grants.apply(userId: number, data: any): boolean
 	end
 	data.grant = gift.id
 	for _, id in gift.completed do
+		local info = (Contracts :: any)[id]
 		data.completed[id] = data.completed[id] or 1
-		data.trophies[(Contracts :: any)[id].Trophy] = true
+		if info.Trophy then
+			data.trophies[info.Trophy] = true
+		end
+		-- the map a map contract hands over (the maps for dungeons not yet reached stay unfound)
+		if info.GrantsMap then
+			data.maps[info.GrantsMap] = true
+		end
 	end
 	Ranks.promote(data)
 	if not Ranks.atLeast(data.rank, gift.rank) then
@@ -48,10 +57,7 @@ function Grants.apply(userId: number, data: any): boolean
 	for _, material in Swords.MaterialOrder do
 		data.materials[material] = math.max(data.materials[material] or 0, gift.materials)
 	end
-	-- every way in: the dungeon maps, the great lanterns, the far-shore bridge and a guard vest
-	for _, id in Maps.Order do
-		data.maps[id] = true
-	end
+	-- every way in: the great lanterns, the far-shore bridge and a guard vest
 	for id in Layout.Lanterns do
 		data.lanterns[id] = true
 	end
@@ -59,6 +65,7 @@ function Grants.apply(userId: number, data: any): boolean
 		data.spirit, data.spiritKind, data.spiritName = true, gift.spirit.kind, gift.spirit.name
 	end
 	data.routes.oldBridge = true
+	data.routes.nightFerry = true
 	data.vest = true
 	return true
 end

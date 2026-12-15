@@ -12,6 +12,9 @@ return {
 		moonwell = { Name = "Moonwell bowl", Price = 90 },
 	},
 	Order = { "rug", "table", "lamp", "plant", "bedroll", "bookshelf", "banner", "moonwell" },
+	-- World 1: lantern (A Light in the Rain) and sign (The Road That Lies) come from stage 1, then
+	-- the three bosses' charms. "seal" belonged to the old Warden contract, which is off the board;
+	-- it stays so profiles that earned it keep it, but nothing new awards it.
 	TrophyOrder = { "lantern", "sign", "seal", "bellcharm", "tidelantern", "heartleaf" },
 	Trophies = {
 		lantern = { Name = "The worn lantern", Lore = "Nera: A child's lantern, and it still remembers the way home. Someone made it to walk a road that our maps say never existed." },

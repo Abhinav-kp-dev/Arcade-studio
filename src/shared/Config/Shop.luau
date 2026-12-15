@@ -8,7 +8,7 @@ return {
 		smith = { Name = "The Anvil", Keeper = "Brann", Items = { "vest" } },
 		-- outfits have their own list (Config/Outfits), so nothing is sold by id here
 		boutique = { Name = "Silk & Spark", Keeper = "Lumi", Items = {} },
-		goods = { Name = "Wickrest Goods", Keeper = "Odile", Items = { "map_crypt", "map_archive", "map_rootvault", "tonic", "treat", "bookshelf", "banner", "moonwell" } },
+		goods = { Name = "Wickrest Goods", Keeper = "Odile", Items = { "tonic", "treat", "bookshelf", "banner", "moonwell" } },
 	},
 	Items = {
 		map_crypt = { Name = "Map to Bellkeeper's Crypt", Kind = "map", Map = "crypt", Price = Maps.Info.crypt.Price, About = "A surveyor's chart and a clue." },

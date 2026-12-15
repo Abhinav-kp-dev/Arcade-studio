@@ -12,4 +12,10 @@ return {
 		{ name = "shadegold", center = Vector3.new(1.5, 7.231, 0.0), size = Vector3.new(1.9273, 3.022, 1.9221) },
 		{ name = "shade_glow", center = Vector3.new(1.5, 7.05, 0.0), size = Vector3.new(1.6, 1.72, 1.6), glow = Color3.fromRGB(246, 158, 78) },
 	} },
+	fountain = { asset = 130885878566777, meshes = {
+		{ name = "stone", center = Vector3.new(-0.0, 4.6661, 0.0), size = Vector3.new(16.0834, 9.3321, 16.0834) },
+		{ name = "gold", center = Vector3.new(-0.0, 4.8365, 0.0), size = Vector3.new(16.0612, 8.7929, 16.0612) },
+		{ name = "water", center = Vector3.new(-0.0, 5.275, 0.0), size = Vector3.new(13.4886, 7.15, 13.4886), glow = Color3.fromRGB(60, 200, 190) },
+		{ name = "bubble", center = Vector3.new(-0.0, 9.9, 0.0), size = Vector3.new(0.9511, 1.0, 1.0), glow = Color3.fromRGB(150, 230, 225) },
+	} },
 }
