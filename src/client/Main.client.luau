@@ -17,6 +17,8 @@ task.spawn(require(script.Parent:WaitForChild("Visuals"):WaitForChild("Device"))
 task.spawn(require(script.Parent:WaitForChild("Visuals"):WaitForChild("Cloth")).start)
 task.spawn(require(script.Parent:WaitForChild("Visuals"):WaitForChild("Ambient")).start)
 task.spawn(require(script.Parent:WaitForChild("Visuals"):WaitForChild("Trails")).start)
+task.spawn(require(script.Parent:WaitForChild("Visuals"):WaitForChild("Fountain")).start)
+task.spawn(require(script.Parent:WaitForChild("Visuals"):WaitForChild("HiddenEntrances")).start)
 
 -- The crypt's sculpted models are fetched ahead, so its walls are not blank on the way in.
 task.spawn(require(script.Parent.Visuals:WaitForChild("Preload")).start)

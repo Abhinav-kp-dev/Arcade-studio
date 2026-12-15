@@ -54,14 +54,29 @@ local Layout = {
 
 	-- Where each story contract begins: walk into the gate out in its region.
 	Gates = {
-		rain = { position = at(-620, 0, 0), facing = Vector3.new(1, 0, 0), label = "Rain Trail" },
-		marker = { position = at(0, 12, -600), facing = Vector3.new(0, 0, 1), label = "Marker Road" },
-		warden = { position = at(480, 0, 0), facing = Vector3.new(-1, 0, 0), label = "Old Bridge Trial" },
+		-- World 1, stage 1 (Bellkeeper): Rainwood and the northern road, open from the start.
+		ford = { position = at(-620, 0, 0), facing = Vector3.new(1, 0, 0), label = "Rain Ford" },
+		watch = { position = at(0, 12, -450), facing = Vector3.new(0, 0, 1), label = "Watch Post" },
+		signs = { position = at(0, 12, -600), facing = Vector3.new(0, 0, 1), label = "Crossroads" },
+		belfry = { position = at(0, 12, -710), facing = Vector3.new(0, 0, 1), label = "Bell Tower" },
+		-- stage 2 (Drowned Archive): Lantern Marsh, once the Bellkeeper has fallen
+		ferry = { position = at(-50, 0, 380), facing = Vector3.new(0, 0, -1), label = "Ferry Landing" },
+		decoy = { position = at(-50, 0, 500), facing = Vector3.new(0, 0, -1), label = "Courier Dock" },
+		floodgates = { position = at(-50, 0, 610), facing = Vector3.new(0, 0, -1), label = "Floodgates" },
+		vault = { position = at(-50, 0, 700), facing = Vector3.new(0, 0, -1), label = "Archive Vault" },
+		-- stage 3 (Rainwood Rootvault): deep Rainwood, once the Archivist has fallen
+		grove = { position = at(-440, 0, -150), facing = Vector3.new(1, 0, 0), label = "Moving Grove" },
+		wards = { position = at(-520, 0, 120), facing = Vector3.new(1, 0, 0), label = "Broken Wards" },
+		stag = { position = at(-640, 0, -110), facing = Vector3.new(1, 0, 0), label = "Stag's Wake" },
+		rootmap = { position = at(-700, 0, 90), facing = Vector3.new(1, 0, 0), label = "Root Chamber" },
 		-- Dungeon doors, out in their own lands.
 		crypt = { position = at(0, 32, -962), facing = Vector3.new(0, 0, 1), label = "Bellkeeper's Crypt" },
 		archive = { position = at(0, 1.2, 962), facing = Vector3.new(0, 0, -1), label = "Drowned Lantern Archive" },
 		rootvault = { position = at(-700, 0, -192), facing = Vector3.new(1, 0, 0), label = "Rainwood Rootvault" },
 	},
+	-- The Forgotten Dock, on the Drowned Reach's coast: the Night Ferry sails from here to the Far Shore
+	-- once the Drowned Archivist has fallen. (Starter position; server/World/NightFerry places it.)
+	NightFerry = { position = at(-212, 0, 896), facing = Vector3.new(-1, 0, 0), label = "Forgotten Dock" },
 	-- The restored bridge to the far shore, visible and walkable once a player has unlocked it.
 	-- Overlaps both banks, so there is no seam to catch a foot on.
 	FarBridge = { from = at(514, 0, -64), to = at(586, 0, -64), width = 10 },
@@ -274,7 +289,21 @@ function Layout.regionAt(position: Vector3): string
 	return "Wickrest"
 end
 
-Layout.ArenaKinds = { "rain", "marker", "warden", "crypt", "archive", "rootvault" }
+-- The older three story arenas stay built-in but are no longer on the board; the twelve World 1
+-- missions follow the dungeons, so every older arena keeps its place on the map.
+Layout.ArenaKinds = {
+	"rain", "marker", "warden", "crypt", "archive", "rootvault",
+	"ford", "signs", "watch", "belfry", "ferry", "decoy", "floodgates", "vault", "grove", "wards", "stag", "rootmap",
+}
+-- Where each mission begins, in its own arena's coordinates. The rest is in its contract script.
+local starts = {
+	Ford = at(-36, 0, 0), Signs = at(0, 0, 50), Watch = at(0, 0, 34), Belfry = at(0, 0, 30),
+	Ferry = at(-120, 0, -14), Decoy = at(0, 0, -34), Floodgates = at(-112, 0, 0), Vault = at(0, 0, 90),
+	Grove = at(-115.5, 0, 0), Wards = at(-91, 0, 0), Stag = at(-122.5, 0, 0), Rootmap = at(-98, 0, 0),
+}
+for name, arrive in starts do
+	(Layout :: any)[name] = { Arrive = arrive }
+end
 Layout.ArenaSlots = 12 -- one per player is enough even if everyone plays alone
 
 function Layout.arenaOrigin(kind: string, slot: number): Vector3

@@ -9,6 +9,7 @@ local Kit = require(script.Parent.Kit)
 local Scenery = require(script.Parent.Scenery)
 local Ground = require(script.Parent.Ground)
 local Dungeons = require(script.Parent.Dungeons)
+local Stage1 = require(script.Parent.Stage1)
 
 local H = Layout.H
 local C = Color3.fromRGB
@@ -306,6 +307,15 @@ end
 for kind, builder in Dungeons.Builders do
 	builders[kind] = builder
 end
+-- World 1's missions: one file per stage (World/Stage1, Stage2, Stage3), each with Builders and Extent.
+for _, stage in { Stage1, require(script.Parent.Stage2), require(script.Parent.Stage3) } do
+	for kind, builder in stage.Builders do
+		builders[kind] = builder
+	end
+	for kind, extent in stage.Extent do
+		EXTENT[kind] = extent
+	end
+end
 -- The Bellkeeper's Crypt has its own builder. Delete this line to fall back to the old one.
 builders.crypt = require(script.Parent.Crypt).Build
 
@@ -317,7 +327,11 @@ function Arenas.create(parent: Instance, kind: string, slot: number): any
 	-- Each member's client keeps the whole area loaded while they are on the run.
 	model.ModelStreamingMode = Enum.ModelStreamingMode.PersistentPerPlayer
 
-	local arena: any = { kind = kind, slot = slot, origin = origin, model = model, segments = segments }
+	local arena: any = {
+		kind = kind, slot = slot, origin = origin, model = model, segments = segments,
+		-- shared builders for the mission arenas
+		helpers = helpers, forest = forest, surroundings = surroundings,
+	}
 	builders[kind](model, origin, Random.new(77 + #kind), arena)
 	model.Parent = parent
 

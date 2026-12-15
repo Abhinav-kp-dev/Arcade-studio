@@ -34,6 +34,7 @@ local function default()
 		materials = {}, forging = "",
 		fish = {}, -- heaviest catch of each kind, by id
 		maps = {}, -- dungeon maps bought, by dungeon id
+		mapRoutes = {}, -- checkpoints reached on each map's route (MapRoutes.key), so a map remembers how far you got
 		bounties = { active = {}, ready = {} }, -- guild bounties held, and when each comes back
 		outfits = { rags = 30 }, outfit = "rags", -- durability left of each outfit owned, and the one worn
 		trail = true, -- whether the costume trail is shown
@@ -86,7 +87,7 @@ function PlayerData.push(player: Player)
 		completed = data.completed, trophies = data.trophies, routes = data.routes,
 		spiritKind = data.spiritKind, spiritName = data.spiritName, lanterns = data.lanterns,
 		owned = data.owned, den = data.den, saving = entry.canSave,
-		maps = data.maps, outfits = data.outfits, outfit = data.outfit, trail = data.trail, materials = data.materials, forging = data.forging, passes = entry.passes, trial = entry.trial,
+		maps = data.maps, mapRoutes = data.mapRoutes, outfits = data.outfits, outfit = data.outfit, trail = data.trail, materials = data.materials, forging = data.forging, passes = entry.passes, trial = entry.trial,
 		swords = PlayerData.swords(player), sword = data.sword, vest = data.vest, tonics = data.tonics, treats = data.treats, bond = data.bond,
 	})
 	local stats = player:FindFirstChild("leaderstats")
@@ -201,6 +202,7 @@ local function setup(player: Player)
 	end
 	migrate(data, savedVersion)
 	data.version = 3
+	data.mapRoutes = data.mapRoutes or {} -- saves from before the route maps
 	local granted = Grants.apply(player.UserId, data)
 
 	local stats = Instance.new("Folder")

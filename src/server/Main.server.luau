@@ -16,17 +16,30 @@ local World = require(Services.WorldService)
 task.delay(30, World.open) -- whatever else goes wrong below, nobody is left waiting for ever
 
 -- Order matters: world and data first, Missions after the systems it wires together.
-for _, name in { "WorldService", "PlayerData", "Presence", "Actors", "Combat", "Spirits", "Parties", "Homes", "Journeys", "Wilds", "Trails", "Wardrobe", "Bounties", "Shops", "Forge", "Fishing" } do
+for _, name in { "WorldService", "PlayerData", "Presence", "Actors", "Combat", "Spirits", "Parties", "Homes", "Journeys", "Wilds", "Trails", "Wardrobe", "Bounties", "Shops", "Forge", "Fishing", "MapRoutes" } do
 	require(Services[name]).start()
 end
-require(Services.Missions).start({
+local missions: { [string]: any } = {
 	rain = require(Contracts.Rain),
 	marker = require(Contracts.Marker),
 	warden = require(Contracts.Warden),
 	crypt = require(Contracts.Crypt),
 	archive = require(Contracts.Dungeon),
 	rootvault = require(Contracts.Dungeon),
-})
+}
+-- World 1's twelve missions, one script each in src/server/Contracts. A mission whose script is not
+-- there yet is simply not offered on the board.
+for id, name in {
+	ford = "Ford", signs = "Signs", watch = "Watch", belfry = "Belfry",
+	ferry = "Ferry", floodgates = "Floodgates", decoy = "Decoy", vault = "Vault",
+	grove = "Grove", wards = "Wards", stag = "Stag", rootmap = "Rootmap",
+} do
+	local module = Contracts:FindFirstChild(name)
+	if module then
+		missions[id] = require(module)
+	end
+end
+require(Services.Missions).start(missions)
 
 local Actors = require(Services.Actors)
 Actors.npc("Captain Mira", Layout.Mira, Vector3.new(0, 0, -1), "mira")

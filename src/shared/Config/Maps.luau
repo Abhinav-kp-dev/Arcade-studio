@@ -1,6 +1,7 @@
--- Dungeon maps: the only way through a dungeon's seal. A map goes on sale at Wickrest Goods
--- once you have finished the guild work its dungeon asks for. It marks a stretch of land to
+-- Dungeon maps: the only way through a dungeon's seal. It marks a stretch of land to
 -- search and gives a clue, never the door itself. Design notes: docs/DUNGEONS.md.
+-- World 1: a map is no longer sold. Each stage's map contract (belfry, vault, rootmap) hands it
+-- over (Contracts GrantsMap); Price is left from the shop days and nothing reads it now.
 local Contracts = require(script.Parent.Contracts)
 local Ranks = require(script.Parent.Ranks)
 
@@ -12,15 +13,15 @@ Maps.Order = { "crypt", "archive", "rootvault" }
 Maps.Info = {
 	crypt = {
 		Price = 40, Area = Vector2.new(34, -918), Radius = 110,
-		Clue = "North, past the end of the last road, where old bell posts still stand. Go round the hill that hides it and listen for falling water.",
+		Clue = "The seal draws the north road from Wickrest, past the old bell posts. At the road's end, go round the hill and listen for falling water.",
 	},
 	archive = {
 		Price = 90, Area = Vector2.new(-44, 916), Radius = 110,
-		Clue = "Where the south road gives up, keep on through the willows. Past the stone isles, lamps the flood could not put out still burn.",
+		Clue = "The seal draws the south road through the marsh. Where it gives up, keep on through the willows. A second road waits in the margin, to appear in the water-ink once the Archivist falls.",
 	},
 	rootvault = {
 		Price = 150, Area = Vector2.new(-662, -150), Radius = 110,
-		Clue = "Deep in west Rainwood, north of the road, look for the tree that is many trunks grown into one. The door is under its roots.",
+		Clue = "A ranger's chart of ward stones in west Rainwood. The wards you restored already woke its road. Look for the tree of many trunks; the door is under its roots.",
 	},
 }
 

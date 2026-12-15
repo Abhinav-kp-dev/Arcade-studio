@@ -65,7 +65,7 @@ end
 function Run:sendState(player: Player)
 	Remotes.get("MissionState"):FireClient(player, {
 		active = true, contract = self.id, runId = self.runId, title = Contracts[self.id].Title,
-		text = self.text, marker = self.marker, progress = self.progress, socket = self.socketPos,
+		text = if self.noteText then `{self.text}  ({self.noteText})` else self.text, marker = self.marker, progress = self.progress, socket = self.socketPos,
 		inside = self.inside[player.UserId] == true,
 	})
 end
@@ -129,8 +129,107 @@ function Run:returnHome()
 	end
 end
 
+-- Puts every member who is inside back at `position` (a retry). The run, its objective and
+-- everything already done carry on; the screen fades like any other trip.
+function Run:resetTo(position: Vector3, look: Vector3?)
+	self.respawn = position
+	for _, player in self:members() do
+		if self.inside[player.UserId] then
+			task.spawn(World.travel, player, position, look)
+		end
+	end
+end
+
+-- Calls `onFall(player)` whenever a member drops below `y` (local height above the ground),
+-- at most once every two seconds per player. Ends with the run. The way to make a river or a
+-- pit mean something without waiting for the far-below floor.
+function Run:watchFall(y: number, onFall: (Player) -> ())
+	local limit = Layout.H + y
+	local last: { [Player]: number } = {}
+	task.spawn(function()
+		while runs[self.runId] == self do
+			task.wait(0.2)
+			for _, player in self:members() do
+				local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+				if hrp and self.inside[player.UserId] and hrp.Position.Y < limit and os.clock() - (last[player] or 0) > 2 then
+					last[player] = os.clock()
+					onFall(player)
+				end
+			end
+		end
+	end)
+end
+
+-- A scripted fox for the mission to lead with, drawn like any spirit but owned by the story.
+-- `position` is where its feet are. walkTo blocks until it arrives. Gone when the run ends.
+function Run:companion(position: Vector3, name: string?)
+	local root = Instance.new("Part")
+	root.Name = "spirit"
+	root.Size = Vector3.one
+	root.Transparency = 1
+	root.Anchored = true
+	root.CanCollide = false
+	root.CanQuery = false
+	root:SetAttribute("Kind", "spirit")
+	root:SetAttribute("Species", "fox")
+	root:SetAttribute("DisplayName", name or "Guide fox")
+	root:SetAttribute("Owner", 0)
+	root:SetAttribute("State", "idle")
+	local lift = Vector3.new(0, 1.04, 0)
+	local look = -Vector3.zAxis
+	root.CFrame = CFrame.lookAt(position + lift, position + lift + look)
+	root.Parent = World.Actors
+	self:onCleanup(function()
+		root:Destroy()
+	end)
+	local fox = { root = root }
+	function fox.place(feet: Vector3, facing: Vector3?)
+		look = facing or look
+		root.CFrame = CFrame.lookAt(feet + lift, feet + lift + look)
+	end
+	function fox.walkTo(feet: Vector3, speed: number?)
+		local from = root.Position - lift
+		local flat = Vector3.new(feet.X - from.X, 0, feet.Z - from.Z)
+		if flat.Magnitude > 0.1 then
+			look = flat.Unit
+		end
+		local length = (feet - from).Magnitude
+		local time = length / (speed or 14)
+		local start = os.clock()
+		root:SetAttribute("State", "walk")
+		while runs[self.runId] == self and root.Parent do
+			local alpha = math.min((os.clock() - start) / math.max(time, 0.05), 1)
+			local at = from:Lerp(feet, alpha)
+			root.CFrame = CFrame.lookAt(at + lift, at + lift + look)
+			if alpha >= 1 then
+				break
+			end
+			task.wait(0.05)
+		end
+		root:SetAttribute("State", "idle")
+	end
+	function fox.face(target: Vector3)
+		local from = root.Position
+		local flat = Vector3.new(target.X - from.X, 0, target.Z - from.Z)
+		if flat.Magnitude > 0.1 then
+			look = flat.Unit
+			root.CFrame = CFrame.lookAt(from, from + look)
+		end
+	end
+	function fox.at(): Vector3
+		return root.Position - lift
+	end
+	return fox
+end
+
+-- A short status under the objective ("2 of 3 lanterns lit"); nil clears it.
+function Run:note(text: string?)
+	self.noteText = text
+	self:broadcast()
+end
+
 function Run:objective(text: string, marker: Vector3?)
-	self.text, self.marker, self.progress = text, marker, nil
+	self.text, self.marker, self.progress, self.noteText = text, marker, nil, nil
 	self:broadcast()
 end
 
@@ -306,7 +405,21 @@ local function reward(run)
 			data.coin += coin
 			data.reputation += rep
 			data.completed[run.id] = (data.completed[run.id] or 0) + 1
-			data.trophies[info.Trophy] = true
+			if info.Trophy then
+				data.trophies[info.Trophy] = true
+			end
+			if info.GrantsMap then
+				data.maps[info.GrantsMap] = true
+			end
+			if run.id == "archive" then
+				-- the Drowned Archivist's fall shows the Night Ferry route on the Archive map
+				data.routes.nightFerry = true
+			end
+			if info.Keystone then
+				-- the Portal Keystone, and the road to the ruined gate on the far shore
+				data.routes.keystone = true
+				data.routes.oldBridge = true
+			end
 			for material, count in info.Loot or {} do
 				data.materials[material] = (data.materials[material] or 0) + count
 			end
@@ -322,6 +435,7 @@ local function reward(run)
 		Remotes.get("Fx"):FireClient(player, {
 			kind = "reward", title = info.Title, coin = coin, reputation = rep,
 			trophy = if first then info.Trophy else nil, promoted = promoted, dungeon = info.Dungeon, loot = info.Loot,
+			map = if first then info.GrantsMap else nil, keystone = if first and info.Keystone then true else nil,
 		})
 		if entry.data.spirit then
 			Spirits.ensure(player)
@@ -339,7 +453,7 @@ local function unlocked(player: Player, id: string): (boolean, string?)
 	end
 	local rank = Contracts[id].Rank
 	if rank and not Ranks.atLeast(entry.data.rank, rank) then
-		for _, need in Ranks.Ladder[entry.data.rank].needs do
+		for _, need in (Ranks.Ladder[entry.data.rank] or { needs = {} }).needs do
 			if not entry.data.completed[need] then
 				return false, `This needs rank {rank}. Next: {Contracts[need].Title}`
 			end
@@ -348,6 +462,9 @@ local function unlocked(player: Player, id: string): (boolean, string?)
 	end
 	for _, need in Contracts[id].Requires do
 		if not entry.data.completed[need] then
+			if Contracts[id].MapContract then
+				return false, "Finish this stage's other three contracts first."
+			end
 			return false, "First finish: " .. Contracts[need].Title
 		end
 	end
@@ -376,7 +493,7 @@ local function accept(player: Player, id: string)
 	local dungeon = Contracts[id].Dungeon
 	-- A dungeon's seal opens to whoever holds its map; their party walks in with them.
 	if dungeon and not Maps.owned(id, PlayerData.get(player).data) then
-		toast(player, "The seal does not stir. Buy the map to this place at Wickrest Goods first.")
+		toast(player, "The seal does not stir. The stage's map contract shows where to look, and holding its map opens the door.")
 		return
 	end
 	-- a word of warning, not a lock: you may still walk in underpowered
@@ -456,18 +573,53 @@ local function accept(player: Player, id: string)
 	end)
 end
 
+-- Which stage a profile is working on, from the bosses it has beaten. 3 is the last one.
+local function stageOf(data: any): number
+	if not data.completed.crypt then
+		return 1
+	elseif not data.completed.archive then
+		return 2
+	end
+	return 3
+end
+
 local function sendBoard(player: Player)
+	local entry = PlayerData.get(player)
 	local list = {}
-	for _, id in Contracts.Order do
-		local info = Contracts[id]
-		local ok, why = unlocked(player, id)
-		local entry = PlayerData.get(player)
-		table.insert(list, {
-			id = id, title = info.Title, kind = info.Type, summary = info.Summary,
-			coin = info.Coin, reputation = info.Reputation,
-			locked = not ok, why = why,
-			done = entry ~= nil and entry.data.completed[id] ~= nil,
-		})
+	local current = if entry then stageOf(entry.data) else 1
+	for number, stage in Contracts.Stages do
+		if number > current then
+			break
+		end
+		-- a mission with no script yet is left off the board rather than offered and failing
+		local have = {}
+		for _, id in stage.Missions do
+			if scripts[id] then
+				table.insert(have, id)
+			end
+		end
+		if scripts[stage.Map] then
+			table.insert(have, stage.Map)
+		end
+		if #have == 0 then
+			continue
+		end
+		local boss = Contracts[stage.Boss]
+		local bossNote = if entry and entry.data.completed[stage.Boss] then "Boss defeated."
+			elseif entry and Maps.owned(stage.Boss, entry.data) then `Boss: {boss.Title}. Your map shows where to look.`
+			else `Boss: {boss.Title}. Its entrance stays hidden until you hold the map.`
+		table.insert(list, { header = true, title = `{stage.Name}  ·  {stage.Difficulty}`, note = bossNote })
+		for _, id in have do
+			local info = Contracts[id]
+			local ok, why = unlocked(player, id)
+			table.insert(list, {
+				id = id, title = info.Title, kind = info.Type, summary = info.Summary,
+				coin = info.Coin, reputation = info.Reputation,
+				locked = not ok, why = why,
+				done = entry ~= nil and entry.data.completed[id] ~= nil,
+				stage = number,
+			})
+		end
 	end
 	Remotes.get("Fx"):FireClient(player, { kind = "board", contracts = list, bounties = Bounties.board(player) })
 end
@@ -557,7 +709,7 @@ function Missions.start(contractScripts)
 					abort(run)
 				end
 			end
-		elseif action == "accept" and type(id) == "string" and table.find(Contracts.Order, id) and nearBoard(player) then
+		elseif action == "accept" and type(id) == "string" and table.find(Contracts.Order, id) and scripts[id] and nearBoard(player) then
 			accept(player, id)
 		end
 	end)
@@ -629,7 +781,7 @@ function Missions.start(contractScripts)
 				local lo, hi = Layout.FarShoreMin, Layout.FarShoreMax
 				if position.X > lo.X and position.X < hi.X + 200 and math.abs(position.Z) < 760 then
 					local entry = PlayerData.get(player)
-					if not (entry and entry.data.routes.oldBridge) then
+					if not (entry and (entry.data.routes.oldBridge or entry.data.routes.nightFerry)) then
 						task.spawn(World.travel, player, Layout.at(Layout.Ravine[1] - 30, 0, -64), Layout.Spawn)
 					end
 				end

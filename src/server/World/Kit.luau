@@ -99,6 +99,8 @@ function Kit.prompt(part: Instance, action: string, object: string, hold: number
 	prompt.HoldDuration = hold or 0.25
 	prompt.MaxActivationDistance = 11
 	prompt.RequiresLineOfSight = false
+	-- the pad's X is the sword and Y the reed, so interacting takes the right trigger
+	prompt.GamepadKeyCode = Enum.KeyCode.ButtonR2
 	prompt.Parent = part
 	return prompt
 end

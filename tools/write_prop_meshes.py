@@ -1,5 +1,5 @@
-"""Writes src/shared/Config/PropMeshes.luau from the manifests in tools/props, with the uploaded
-asset ids from tools/prop_ids.json ({"streetlamp": "123"}) where there are any. Without an id (or a
+"""Writes src/shared/Config/PropMeshes.luau from the manifests in tools/props and tools/fountain, with the uploaded
+asset ids from tools/prop_ids.json ({"streetlamp": "123", "fountain": "456"}) where there are any. Without an id (or a
 hand import into ServerStorage.PropImports) the game draws its part-built version.
 
     python3 tools/write_prop_meshes.py
@@ -8,9 +8,12 @@ import json
 from pathlib import Path
 
 root = Path(__file__).resolve().parent
-manifest = {p.stem: json.loads(p.read_text()) for p in sorted((root / "props").glob("*.json"))}
+manifest = {}
+for folder in ("props", "fountain"):  # tools/props/*.json, tools/fountain/*.json (stem = prop name)
+    for p in sorted((root / folder).glob("*.json")):
+        manifest[p.stem] = json.loads(p.read_text())
 if not manifest:
-    raise SystemExit("no manifests in tools/props: run tools/make_street_lantern.py first")
+    raise SystemExit("no manifests in tools/props or tools/fountain: run tools/make_street_lantern.py first")
 ids_file = root / "prop_ids.json"
 ids = json.loads(ids_file.read_text()) if ids_file.exists() else {}
 

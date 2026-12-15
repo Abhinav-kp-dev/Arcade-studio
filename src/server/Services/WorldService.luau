@@ -121,6 +121,7 @@ local function buildTown(parent: Instance)
 	valley.Parent = parent
 	World.Lanterns = Valley.build(valley)
 	World.DungeonDoors = Landmarks.build(valley)
+	require(WorldFolder.NightFerry).build(valley)
 
 	local town = Instance.new("Folder")
 	town.Name = "Town"

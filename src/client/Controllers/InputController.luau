@@ -98,7 +98,7 @@ end
 -- One dash in the air for each jump. None in the story contracts, whose broken bridges are
 -- meant to be crossed the proper way.
 local airDashed = false
-local STORY = { rain = true, marker = true, warden = true }
+local STORY = { rain = true, marker = true, warden = true, ford = true, grove = true, floodgates = true }
 
 function InputController.landed()
 	airDashed = false

@@ -334,6 +334,255 @@ function Scenery.lantern(parent, pos: Vector3, lit: boolean, short: boolean?): (
 	return set
 end
 
+-- The town fountain: the sculpted three-tier lotus, with its water brought to life from plain
+-- instances (beams, emitters, a light) so it replicates and runs on every client with no script.
+-- Numbers are in the model's own space (y up, front -Z, origin at the centre of the base), taken
+-- from tools/make_fountain.py. Correct them from tools/fountain/fountain.json "points" if the
+-- sculpt moves.
+local FOUNTAIN = {
+	basinRadius = 7.7, -- the collision core under the stone basin (its rim is 8.4)
+	basinHeight = 2.1,
+	pedestalRadius = 1.6,
+	pedestalTop = 9.0, -- the core stops under the top bowl's water
+	-- five spouts per bowl at k * 72 degrees, k = 0 at the front (-Z); `from` sits at the lip of the
+	-- bowl, `to` is where the arc lands (radius, height)
+	spouts = 5,
+	bowls = {
+		{ name = "Middle", fromRadius = 4.55, fromY = 5.95, toRadius = 6.2, toY = 1.85 },
+		{ name = "Top", fromRadius = 2.55, fromY = 8.95, toRadius = 3.4, toY = 5.9 },
+	},
+	bubble = Vector3.new(0, 9.2, 0), -- sculpted at 9.9; sat down into the water below (see Scenery.fountain)
+	lightAt = Vector3.new(0, 10.6, 0),
+}
+
+local WATER = Color3.fromRGB(60, 200, 190)
+local SPRAY = Color3.fromRGB(170, 240, 235)
+
+-- An axis-aligned frame whose X axis (the one a beam curves along) points `along`.
+local function leaning(pos: Vector3, along: Vector3): CFrame
+	local x = along.Unit
+	local y = if math.abs(x.Y) > 0.95 then Vector3.xAxis else Vector3.yAxis
+	local z = x:Cross(y).Unit
+	return CFrame.fromMatrix(pos, x, z:Cross(x))
+end
+
+-- One stream of water: a beam from `from` to `to` that leaves the lip sideways and falls.
+local function stream(host: BasePart, home: CFrame, from: Vector3, to: Vector3)
+	local out = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
+	local span, drop = out.Magnitude, from.Y - to.Y
+	local a0 = Instance.new("Attachment")
+	a0.Name = "SpoutFrom"
+	a0.CFrame = host.CFrame:ToObjectSpace(home * leaning(from, out.Unit + Vector3.yAxis * 0.25))
+	a0.Parent = host
+	local a1 = Instance.new("Attachment")
+	a1.Name = "SpoutTo"
+	a1.CFrame = host.CFrame:ToObjectSpace(home * leaning(to, Vector3.yAxis))
+	a1.Parent = host
+
+	local beam = Instance.new("Beam")
+	beam.Name = "Stream"
+	beam.Attachment0 = a0
+	beam.Attachment1 = a1
+	beam.FaceCamera = true
+	beam.Segments = 14
+	beam.CurveSize0 = span * 0.8 + 0.2
+	beam.CurveSize1 = drop * 0.3
+	beam.Width0 = 0.8
+	beam.Width1 = 1.0
+	beam.Color = ColorSequence.new(SPRAY, WATER)
+	beam.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.5),
+		NumberSequenceKeypoint.new(0.15, 0.18),
+		NumberSequenceKeypoint.new(0.85, 0.18),
+		NumberSequenceKeypoint.new(1, 0.55),
+	})
+	beam.LightEmission = 0.5
+	beam.LightInfluence = 0.3
+	beam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	beam.TextureMode = Enum.TextureMode.Wrap
+	beam.TextureLength = 3
+	beam.TextureSpeed = 1.5
+	beam.Parent = host
+	-- a plain glassy ribbon under the flowing one, so the stream reads as water even where the
+	-- moving texture is faint
+	local base = beam:Clone()
+	base.Name = "StreamBase"
+	base.Texture = ""
+	base.Width0 = 0.7
+	base.Width1 = 0.9
+	base.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.6),
+		NumberSequenceKeypoint.new(0.12, 0.3),
+		NumberSequenceKeypoint.new(0.88, 0.3),
+		NumberSequenceKeypoint.new(1, 0.65),
+	})
+	base.LightEmission = 0.4
+	base.Parent = host
+
+	-- the splash where it lands (an upright attachment, so the emitter's top is up)
+	local splash = Instance.new("Attachment")
+	splash.Name = "Splash"
+	splash.CFrame = host.CFrame:ToObjectSpace(home * CFrame.new(to))
+	splash.Parent = host
+	local puff = Instance.new("ParticleEmitter")
+	puff.Name = "Splash"
+	puff.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	puff.Color = ColorSequence.new(SPRAY, WATER)
+	puff.LightEmission = 0.6
+	puff.Rate = 6
+	puff.Lifetime = NumberRange.new(0.5, 0.9)
+	puff.Speed = NumberRange.new(1.5, 3)
+	puff.SpreadAngle = Vector2.new(25, 25)
+	puff.Acceleration = Vector3.new(0, -6, 0)
+	puff.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.15),
+		NumberSequenceKeypoint.new(0.4, 0.55),
+		NumberSequenceKeypoint.new(1, 0.2),
+	})
+	puff.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.5),
+		NumberSequenceKeypoint.new(0.6, 0.55),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	puff.Parent = splash
+end
+
+-- The sculpted fountain at `cf` (position and turn). False when its model is not in, and the
+-- caller keeps its part-built one.
+function Scenery.fountain(parent: Instance, cf: CFrame): boolean
+	local kit = ReplicatedStorage:FindFirstChild("ArtKit")
+	local template = kit and kit:FindFirstChild("prop_fountain")
+	if not template then
+		return false
+	end
+	local model = template:Clone() :: Model
+	model.Name = "Fountain"
+	local home = CFrame.new(cf.Position) * (cf - cf.Position) -- the model's frame in the world
+	local stone: BasePart? = nil
+	local bubble: BasePart? = nil
+	for _, part in model:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Anchored = true
+			part.CanCollide = false
+			part.CastShadow = part.Name == "stone"
+			if part.Name == "stone" then
+				stone = part
+			elseif part.Name == "water" then
+				part.Material = Enum.Material.Glass
+				part.Color = WATER
+				part.Transparency = 0.3
+				part.Reflectance = 0.05
+				part.CanQuery = false
+			elseif part.Name == "bubble" then
+				bubble = part
+				part.Material = Enum.Material.Glass
+				part.Color = SPRAY
+				part.Transparency = 0.2
+				part.CanQuery = false
+			end
+			if part.Name == "water" or part.Name == "bubble" then
+				for _, child in part:GetChildren() do
+					if child:IsA("SurfaceAppearance") then
+						child:Destroy()
+					end
+				end
+				if part:IsA("MeshPart") then
+					part.TextureID = ""
+				end
+			end
+		end
+	end
+	if not stone then
+		model:Destroy()
+		return false
+	end
+	if bubble then
+		bubble.CFrame -= Vector3.new(0, 0.7, 0) -- the sculpt floats it 0.55 above the top water
+	end
+	model.WorldPivot = CFrame.identity
+	model:PivotTo(home)
+	-- model space -> the part's own space, which is where attachments live
+	local host = stone :: BasePart
+
+	for _, bowl in FOUNTAIN.bowls do
+		for k = 0, FOUNTAIN.spouts - 1 do
+			local a = math.rad(k * 72)
+			local s, c = math.sin(a), -math.cos(a)
+			stream(
+				host,
+				home,
+				Vector3.new(s * bowl.fromRadius, bowl.fromY, c * bowl.fromRadius),
+				Vector3.new(s * bowl.toRadius, bowl.toY, c * bowl.toRadius)
+			)
+		end
+	end
+
+	-- a few slow sparkles rising from the bubble, and a soft light above the top bowl
+	local sparkHost = bubble or host
+	local spark = Instance.new("Attachment")
+	spark.Name = "Sparkle"
+	spark.CFrame = sparkHost.CFrame:ToObjectSpace(home * CFrame.new(FOUNTAIN.bubble))
+	spark.Parent = sparkHost
+	local rise = Instance.new("ParticleEmitter")
+	rise.Name = "Sparkle"
+	rise.Texture = "rbxasset://textures/particles/sparkles_main.dds"
+	rise.Color = ColorSequence.new(SPRAY)
+	rise.LightEmission = 0.8
+	rise.Rate = 3
+	rise.Lifetime = NumberRange.new(1.4, 2.2)
+	rise.Speed = NumberRange.new(0.6, 1.2)
+	rise.SpreadAngle = Vector2.new(30, 30)
+	rise.Size = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.3, 0.4),
+		NumberSequenceKeypoint.new(1, 0),
+	})
+	rise.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.3),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	rise.Parent = spark
+
+	local glow = Instance.new("Attachment")
+	glow.Name = "Glow"
+	glow.CFrame = host.CFrame:ToObjectSpace(home * CFrame.new(FOUNTAIN.lightAt))
+	glow.Parent = host
+	local light = Instance.new("PointLight")
+	light.Color = WATER
+	light.Range = 18
+	light.Brightness = 1
+	light.Shadows = false
+	light.Parent = glow
+
+	-- the meshes do not collide, so unseen blocks do: the basin, and the column up to the top bowl
+	local function core(height: number, radius: number, y: number, opaque: boolean)
+		local part = Kit.part(model, {
+			name = "Core",
+			shape = Enum.PartType.Cylinder,
+			size = Vector3.new(height, radius * 2, radius * 2),
+			cf = home * CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(90)),
+			alpha = if opaque then 0 else 1,
+			collide = true,
+			shadow = false,
+		})
+		part.CanQuery = opaque
+		if opaque then
+			-- the camera looks through anything transparent, so a zero-size mesh keeps it opaque
+			-- to it while drawing nothing (as the crypt's cores do)
+			local nothing = Instance.new("SpecialMesh")
+			nothing.Scale = Vector3.zero
+			nothing.Parent = part
+		end
+	end
+	core(FOUNTAIN.basinHeight, FOUNTAIN.basinRadius, FOUNTAIN.basinHeight / 2, false)
+	local top = FOUNTAIN.pedestalTop
+	core(top - FOUNTAIN.basinHeight, FOUNTAIN.pedestalRadius, (top + FOUNTAIN.basinHeight) / 2, true)
+
+	model:AddTag("Fountain")
+	model.Parent = parent
+	return true
+end
+
 -- A low stone lantern with a curved roof, for gardens.
 function Scenery.stoneLantern(parent, pos: Vector3)
 	local STONE_PALE = Color3.fromRGB(168, 162, 170)
